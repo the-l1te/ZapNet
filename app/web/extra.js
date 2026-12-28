@@ -1,0 +1,143 @@
+"use strict";
+(() => {
+const css = document.createElement("style");
+css.textContent = `.zx-full{position:fixed;inset:0;z-index:9999;background:#08080a;color:#fff;transition:opacity .7s;font-weight:700;text-align:center}
+.zx-logo{position:absolute;left:50%;top:45%;width:200px;height:200px;margin:-100px}.zx-logo img{position:absolute;inset:0;width:100%}
+.zx-t{position:absolute;top:calc(45% + 130px);width:100%;font-size:26px;white-space:pre}.zx-t span{display:inline-block}
+.zx-bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:900;background:#151518;color:#fff;border:1px solid #555;padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.zx-bar[hidden]{display:none}@media(min-width:1000px){div.zx-bar[role=status]{left:284px}}.zx-ring{position:fixed;z-index:10000;pointer-events:none;border:4px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.78),0 0 30px #fff;animation:zxp 1s infinite alternate}@keyframes zxp{to{border-color:#888}}
+.zx-card{position:fixed;margin:0;width:380px;max-width:calc(100vw - 24px);background:#fff;color:#000;border:0;border-radius:10px;padding:20px;font-size:17px;z-index:10001}.zx-card::backdrop{background:none}.zx-card h2{font-size:20px;margin:0 0 8px}.zx-card button{background:#000;color:#fff;border:0;padding:10px 18px;cursor:pointer;margin-top:12px}
+.zx-block{position:fixed;inset:0;z-index:9998}.zx-block[hidden]{display:none}
+.zx-bar button{background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}`;
+document.head.append(css);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const quint = "cubic-bezier(.22,1,.36,1)";
+function screen(text) {
+  const o = document.createElement("div"); o.className = "zx-full";
+  o.innerHTML = '<div class="zx-logo">' + '<img src="/assets/arrow.png" alt="">'.repeat(6) + '</div><div class="zx-t"></div>';
+  [...text].forEach(c => { const s = document.createElement("span"); s.textContent = c === " " ? "\u00a0" : c; o.lastChild.append(s); });
+  document.body.append(o);
+  return {o, logo: o.firstChild, arrows: [...o.firstChild.children], letters: [...o.lastChild.children]};
+}
+const close = async o => { o.style.opacity = 0; await wait(700); o.remove(); };
+async function loader(ready) {
+  const s = screen("LAST STUDIO"), t0 = performance.now(); let on = true;
+  (function frame(now) {
+    const t = (now - t0) / 1000;
+    s.logo.style.transform = `rotate(${t * 40}deg)`;
+    s.arrows.forEach((a, i) => {
+      const p = (Math.sin(t * 4 - i * Math.PI / 3) + 1) / 2;
+      a.style.opacity = .2 + .8 * p;
+      a.style.transform = `rotate(${i * 60 + (p - .5) * 10}deg) scale(${.94 + .08 * p})`;
+    });
+    if (on) requestAnimationFrame(frame);
+  })(t0);
+  await Promise.all([ready, wait(1500)]); await close(s.o); on = false;
+}
+async function intro() {
+  const s = screen("LAST STUDIO");
+  s.letters.forEach(l => l.style.opacity = 0);
+  s.arrows.forEach((a, i) => a.animate([
+    {transform: `rotate(${i * 60 + 90}deg) scale(2.5)`, opacity: 0},
+    {transform: `rotate(${i * 60}deg) scale(1)`, opacity: 1}],
+    {duration: 1000, delay: i * 120, easing: quint, fill: "both"}));
+  s.o.onclick = () => s.o.remove();
+  await wait(1700);
+  s.logo.animate([{transform: "rotate(0)"}, {transform: "rotate(120deg)"}], {duration: 1200, easing: "cubic-bezier(.83,0,.17,1)", fill: "both"});
+  await wait(600);
+  s.letters.forEach((l, i) => l.animate([{opacity: 0, letterSpacing: ".6em"}, {opacity: 1, letterSpacing: ".05em"}], {duration: 600, delay: i * 70, easing: quint, fill: "both"}));
+  await wait(3200); await close(s.o);
+}
+
+const bar = document.createElement("div"); bar.className = "zx-bar"; bar.setAttribute("role", "status"); bar.hidden = true;
+document.body.append(bar);
+const tools = document.createElement("div"); tools.className = "zx-bar";
+tools.style.cssText = "position:static;margin:0;padding:6px;border:0;background:none";
+tools.innerHTML = '<button id="zxAuto">Автозапуск</button><button id="zxHelp">Обучение · 0.4.1 [Beta]</button><select id="zxGame"><option value="disabled">Game Filter: выкл</option><option value="all">Game Filter: TCP+UDP</option><option value="tcp">Game Filter: TCP</option><option value="udp">Game Filter: UDP</option></select><button id="zxOff">Завершить работу</button>';
+($("topBadges").parentElement || document.body).append(tools);
+
+let last = null, jid = null, since = 0;
+async function watch() {
+  if (document.hidden) return setTimeout(watch, 2000);
+  try {
+    const s = await apiGet("/api/status"); last = s;
+    const gf = s.settings && s.settings.game_filter; if (gf && document.activeElement !== $("zxGame")) $("zxGame").value = gf.mode || gf.status;
+    $("zxAuto").textContent = "Автозапуск: " + (s.autostart ? "вкл" : "выкл");
+    if (s.job) {
+      const j = await apiGet("/api/job/" + s.job.id);
+      const done = (j.table || []).map(t => t.name + " " + t.score + "/" + t.total);
+      if (jid !== s.job.id) { jid = s.job.id; since = Date.now(); }
+      bar.textContent = `${s.job.title}: ${s.job.progress}%, идёт ${Math.round((Date.now() - since) / 1000)} с${j.current ? ". Сейчас: " + j.current : ""}${done.length ? ". Готово: " + done.slice(-3).join(", ") : ""}`;
+      const c = document.createElement("button"); c.textContent = "Отменить задачу"; c.onclick = () => api("cancel"); bar.append(c);
+      const l = (j.log || []).at(-1); if (l) bar.append(Object.assign(document.createElement("small"), {textContent: String(l.msg || l.text || l), style: "width:100%"}));
+      document.querySelectorAll("[data-test]").forEach(b => {
+        const r = (j.table || []).find(t => t.name === b.dataset.test);
+        b.textContent = r ? `${r.score}/${r.total}` : j.current === b.dataset.test ? "Проверяется…" : "Тест";
+      });
+      if (!ACTIVE_JOB) { ACTIVE_JOB = {id: s.job.id, type: s.job.type, title: s.job.title, panels: jobPanels(s.job.type)}; pollJob(); }
+    }
+    bar.hidden = !s.job;
+  } catch (e) { bar.hidden = false; bar.textContent = "Нет связи с программой. Статусы устарели: запустите ZapretWeb.bat ещё раз."; }
+  setTimeout(watch, 1500);
+}
+$("zxAuto").onclick = async () => {
+  const r = await api("autostart", {on: !(last && last.autostart)});
+  toast(r.ok ? "Автозапуск изменён" : "Не удалось. Запустите от администратора на Windows", r.ok ? "ok" : "err");
+};
+$("zxOff").onclick = async () => {
+  if (!confirm("Остановить обход, все процессы и закрыть программу?")) return;
+  await api("shutdown");
+  document.body.innerHTML = '<div class="zx-full" style="padding-top:40vh">Работа завершена. Вкладку можно закрыть.</div>';
+};
+function help() {
+  const tab = t => `.sidenav__item[data-tab=${t}]`;
+  const steps = [ // [вкладка, элемент, текст, ждать нажатия]
+    ["overview", "#btnStart", "Здесь запуск и остановка обхода."],
+    ["strategies", "#btnAutoPick", "Здесь автоподбор стратегии."],
+    ["overview", "#zxGame", "Game Filter: обход для игр."],
+    ["overview", "#zxOff", "Полное выключение программы."],
+    ["overview", tab("strategies"), "Первый запуск. Нажмите «Стратегии».", 1],
+    ["strategies", "[data-install]", "Нажмите «Установить» и дождитесь конца.", 1],
+    ["strategies", tab("overview"), "Откройте «Обзор» и проверьте статус.", 1]];
+  const make = (t, c) => Object.assign(document.createElement(t), {className: c});
+  const block = make("div", "zx-block"), ring = make("div", "zx-ring"), card = make("div", "zx-card");
+  card.innerHTML = "<h2></h2><p></p><button data-n>Дальше</button> <button data-x>Пропустить</button>";
+  document.body.append(block, ring, card);
+  let i = 0, el;
+  const place = () => {
+    const r = el && el.getBoundingClientRect(); if (!r) return;
+    Object.assign(ring.style, {left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px"});
+    const h = card.offsetHeight, w = card.offsetWidth;
+    const top = r.bottom + h + 20 < innerHeight ? r.bottom + 16 : r.top - h - 16;
+    card.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + "px";
+    card.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  };
+  const show = () => {
+    const [t, sel, text, act] = steps[i];
+    switchTab(t); el = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && x.getBoundingClientRect().right > 0 && x.getBoundingClientRect().left < innerWidth);
+    block.hidden = !!act;
+    card.querySelector("h2").textContent = act ? "Попробуйте сами" : "Обзор кнопок";
+    card.querySelector("p").textContent = text;
+    card.querySelector("[data-n]").hidden = !!(act && el);
+    if (el) el.scrollIntoView({block: "center", behavior: "instant"});
+    place();
+  };
+  const next = () => ++i < steps.length ? show() : end();
+  const click = e => { if (steps[i][3] && el && e.target.closest(steps[i][1])) { el = null; setTimeout(next, 400); } };
+  const timer = setInterval(place, 250); // окно, масштаб и прокрутка меняются
+  const end = () => { clearInterval(timer); document.removeEventListener("click", click, true); block.remove(); ring.remove(); card.remove(); localStorage.setItem("zx_help3", "1"); };
+  document.addEventListener("click", click, true);
+  card.querySelector("[data-n]").onclick = next; card.querySelector("[data-x]").onclick = end;
+  show();
+}
+$("zxGame").onchange = e => api("set_option", {key: "game_filter", value: e.target.value}).then(r => toast(r.ok ? "Game Filter изменён" : "Не удалось изменить", r.ok ? "ok" : "err"));
+const full = window.refresh; window.refresh = (...a) => document.hidden ? Promise.resolve() : full(...a);
+$("zxHelp").onclick = help;
+(async () => {
+  const ready = apiGet("/api/status").catch(() => {}); let ok = false; ready.then(() => ok = true);
+  if (!sessionStorage.getItem("zx_intro")) { sessionStorage.setItem("zx_intro", "1"); await intro(); }
+  if (!ok) await loader(ready);
+  await watch();
+  if (!localStorage.getItem("zx_help3")) help();
+})();
+})();

@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAST STUDIO — Zapret Web</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='black'/%3E%3Cpath d='M252 16 L202 50 L339 131 L339 286 L349 291 L400 255 L399 100 Z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/last-ui.css">
+<style>
+  /* адаптация UI-кита под zapret-web */
+  .tab-panel{display:none}
+  .tab-panel.is-active{display:block}
+  .zw-grid{display:grid;gap:14px}
+  .zw-grid.c2{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .zw-grid.c3{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .zw-card{background:var(--ls-panel);border:1px solid var(--ls-line);border-radius:var(--ls-radius);padding:14px 16px}
+  .zw-card .lbl{color:var(--ls-muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  .zw-card .val{font-size:17px;font-weight:800;font-style:italic;font-family:var(--ls-font)}
+  .zw-card .ext{color:var(--ls-muted);font-size:12px;margin-top:5px;word-break:break-all}
+  .zw-log{background:var(--ls-bg);border:1px solid var(--ls-line);border-radius:var(--ls-radius-sm);
+    padding:10px 12px;font-family:var(--ls-mono);font-size:12px;max-height:360px;overflow:auto;
+    white-space:pre-wrap;color:var(--ls-text-2);line-height:1.5}
+  .zw-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;
+    font-size:12px;border:1px solid var(--ls-line);background:var(--ls-panel-2);color:var(--ls-text)}
+  .zw-badge .d{width:8px;height:8px;border-radius:50%;background:var(--ls-dim)}
+  .zw-badge.ok{border-color:var(--ls-line-3)} .zw-badge.ok .d{background:#fff}
+  .zw-badge.warn{border-color:var(--ls-line-2)} .zw-badge.warn .d{background:var(--ls-muted)}
+  .zw-badge.err{border-color:var(--ls-line-3);border-style:dashed} .zw-badge.err .d{background:#fff}
+  .zw-tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;
+    border:1px solid var(--ls-line);color:var(--ls-text-2)}
+  .zw-tag.ok{color:#fff;border-color:var(--ls-line-3)}
+  .zw-tag.warn{color:var(--ls-muted);border-color:var(--ls-line-2)}
+  .zw-tag.err{color:#fff;border-color:var(--ls-line-3);border-style:dashed}
+  .zw-hint{background:var(--ls-panel-2);border:1px solid var(--ls-line);border-left:3px solid var(--ls-line-3);
+    border-radius:8px;padding:10px 12px;margin:12px 0;font-size:13px;color:var(--ls-text-2)}
+  .zw-strategy{border:1px solid var(--ls-line);border-radius:var(--ls-radius-sm);padding:12px 14px;background:var(--ls-panel)}
+  .zw-strategy .nm{font-weight:800;font-style:italic;font-family:var(--ls-font);margin-bottom:3px}
+  .zw-strategy .ds{color:var(--ls-muted);font-size:12px;margin-bottom:10px;min-height:28px}
+  .zw-strategy.cur{border-color:var(--ls-line-3)}
+  .zw-score{height:6px;background:var(--ls-bg);border-radius:99px;overflow:hidden;margin-top:6px}
+  .zw-score>i{display:block;height:100%;background:#fff}
+  .zw-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .zw-row .sp{margin-left:auto}
+  .zw-tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .zw-tbl th,.zw-tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ls-line)}
+  .zw-tbl th{color:var(--ls-muted);font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .zw-tbl tr:hover td{background:var(--ls-panel-2)}
+  .zw-sb{max-height:640px;overflow:auto;border:1px solid var(--ls-line);border-radius:8px}
+  .zw-list-item{padding:10px 14px;border-bottom:1px solid var(--ls-line);cursor:pointer;display:flex;align-items:center;gap:10px}
+  .zw-list-item:hover{background:var(--ls-panel-2)}
+  .zw-list-item.active{background:var(--ls-panel-2);border-left:3px solid #fff}
+  .zw-list-item .ln{font-family:var(--ls-mono);font-size:12px}
+  .zw-list-item .nm{font-weight:700}
+  .zw-list-item .mt{margin-left:auto;color:var(--ls-dim);font-size:11px;font-family:var(--ls-mono)}
+  .zw-editor textarea{width:100%;min-height:380px;font-family:var(--ls-mono);font-size:12.5px;
+    line-height:1.55;background:var(--ls-bg);color:var(--ls-text);border:1px solid var(--ls-line);
+    border-radius:8px;padding:12px;resize:vertical}
+  .zw-statbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .zw-mt{margin-top:12px}
+  .zw-sep{height:1px;background:var(--ls-line);margin:18px 0}
+  .zw-seg{display:inline-flex;border:1px solid var(--ls-line);border-radius:8px;overflow:hidden}
+  .zw-seg button{background:transparent;color:var(--ls-muted);border:none;padding:8px 14px;cursor:pointer;font-size:13px;font-family:var(--ls-font)}
+  .zw-seg button.on{background:#fff;color:#000}
+  .ls-content{max-width:1320px}
+  .sidenav__item{font-size:13px}
+</style>
+</head>
+<body class="ls-root">
+
+<!-- SVG-спрайт иконок и логотипа -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ls-arrow" viewBox="0 0 512 512">
+      <path d="M252 16 L202 50 L339 131 L339 286 L349 291 L400 255 L399 100 Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 16v-5M12 16V8M16 16v-8M20 16V6"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5Z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-up-r" viewBox="0 0 24 24"><path d="M6 18L18 6M8 6h10v10"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M6 11l6 6 6-6"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M6 9l6-6 6 6"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M7 12h13M4 17h16"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M13 2v7h7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M9 7V4h6v3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-2 8 9-12h-7Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 8.6-8 11-4.5-2.4-8-6-8-11V5Z"/><path d="M9 11.5l2 2 4-4.5"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.6 14.7c2 .7 3.3 2.4 3.9 5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8l-6.2 3.2L7 14.2 2 9.3l6.9-1Z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4Z"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14L21 3"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></symbol>
+</svg>
+
+<div class="ls-app">
+
+  <!-- ============ САЙДБАР ============ -->
+  <aside class="ls-sidebar">
+    <div class="ls-brand">
+      <div class="logo-mark logo-mark--sm" data-logo aria-hidden="true"></div>
+      <div class="ls-brand__txt">
+        <strong>LAST STUDIO<span> / ZAPNET</span></strong>
+        <small>DPI BYPASS CONTROL</small>
+      </div>
+    </div>
+
+    <nav class="sidenav" id="sideNav">
+      <div class="sidenav__label">Управление</div>
+      <button class="sidenav__item is-active" data-tab="overview"><svg class="icon"><use href="#i-grid"/></svg>Обзор</button>
+      <button class="sidenav__item" data-tab="strategies"><svg class="icon"><use href="#i-layers"/></svg>Стратегии</button>
+      <button class="sidenav__item" data-tab="tests"><svg class="icon"><use href="#i-chart"/></svg>Тесты</button>
+      <button class="sidenav__item" data-tab="diagnostics"><svg class="icon"><use href="#i-shield"/></svg>Диагностика</button>
+      <div class="sidenav__label">Данные</div>
+      <button class="sidenav__item" data-tab="lists"><svg class="icon"><use href="#i-file"/></svg>Листы<span class="sidenav__count" id="navListCount" hidden>0</span></button>
+      <button class="sidenav__item" data-tab="update"><svg class="icon"><use href="#i-download"/></svg>Обновление</button>
+      <div class="sidenav__label">Система</div>
+      <button class="sidenav__item" data-tab="settings"><svg class="icon"><use href="#i-gear"/></svg>Настройки</button>
+      <button class="sidenav__item" data-tab="help"><svg class="icon"><use href="#i-info"/></svg>Справка</button>
+    </nav>
+
+    <div class="ls-sidebar__foot">
+      <div class="zw-card" style="padding:12px 14px">
+        <div class="lbl">Служба</div>
+        <div class="val" id="footState" style="font-size:14px">—</div>
+        <div class="ext" id="footRoot">—</div>
+      </div>
+    </div>
+  </aside>
+  <div class="side-scrim" id="sideScrim"></div>
+
+  <!-- ============ КОНТЕЙНЕР ============ -->
+  <div class="ls-mainwrap" style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <header class="ls-topbar">
+      <button class="ls-burger" id="lsBurger" aria-label="Меню"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <div class="ls-eyebrow" id="topEyebrow">// локальный интерфейс</div>
+      <div class="ls-topbar__spacer"></div>
+      <div id="topBadges" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    </header>
+
+    <main class="ls-content">
+
+      <!-- ===== ОБЗОР ===== -->
+      <section class="tab-panel is-active" id="panel-overview">
+        <div class="eyebrow eyebrow--line">Состояние системы</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Обзор</h2>
+        <p class="lead" style="margin:0 0 18px">Статус обхода, службы и сети. Обновляется каждые 3 секунды.</p>
+
+        <div class="zw-grid c3" id="statusCards"></div>
+
+        <div class="zw-sep"></div>
+        <div class="eyebrow eyebrow--line">Быстрые действия</div>
+        <h3 class="h3 zw-mt" style="margin-bottom:14px">Действия</h3>
+        <div class="zw-row">
+          <button class="btn btn--primary" id="btnStart"><svg class="icon"><use href="#i-play"/></svg><span class="btn__in">Запустить</span></button>
+          <button class="btn btn--outline" id="btnStop"><svg class="icon"><use href="#i-x"/></svg><span class="btn__in">Остановить</span></button>
+          <button class="btn btn--outline" id="btnRestart"><svg class="icon"><use href="#i-refresh"/></svg><span class="btn__in">Перезапустить</span></button>
+          <button class="btn btn--ghost" id="btnQuickTest"><svg class="icon"><use href="#i-zap"/></svg><span class="btn__in">Быстрый тест</span></button>
+          <button class="btn btn--ghost" id="btnDiagnostics"><svg class="icon"><use href="#i-shield"/></svg><span class="btn__in">Диагностика</span></button>
+          <button class="btn btn--ghost" id="btnUpdateCheck"><svg class="icon"><use href="#i-refresh"/></svg><span class="btn__in">Проверить обновления</span></button>
+        </div>
+        <div class="zw-hint" id="verdictBox" style="display:none"></div>
+
+        <div class="zw-sep"></div>
+        <div class="eyebrow eyebrow--line">Журнал</div>
+        <h3 class="h3 zw-mt" style="margin-bottom:12px">Журнал событий</h3>
+        <div class="zw-log" id="eventLog">Загрузка…</div>
+      </section>
+
+      <!-- ===== СТРАТЕГИИ ===== -->
+      <section class="tab-panel" id="panel-strategies">
+        <div class="eyebrow eyebrow--line">Обход DPI</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Стратегии</h2>
+        <p class="lead" style="margin:0 0 16px">Разные провайдеры блокируют по-разному. Если одна не работает — попробуйте другую или запустите автоподбор.</p>
+        <div class="zw-hint">Кнопка <b>«Подобрать автоматически»</b> последовательно запускает все стратегии, проверяет Discord и YouTube и ставит лучшую. Это займёт несколько минут.</div>
+        <div class="zw-row" style="margin-bottom:14px">
+          <button class="btn btn--primary" id="btnAutoPick"><svg class="icon"><use href="#i-zap"/></svg><span class="btn__in">Подобрать автоматически</span></button>
+          <button class="btn btn--outline" id="btnTestAll"><svg class="icon"><use href="#i-chart"/></svg><span class="btn__in">Протестировать все</span></button>
+          <label class="small muted" style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <input type="checkbox" id="autoInstallBest" checked> установить лучшую автоматически
+          </label>
+        </div>
+        <div class="zw-grid c2" id="strategyGrid"></div>
+        <div id="strategyResultPanel" style="display:none;margin-top:18px">
+          <div class="eyebrow eyebrow--line">Результат</div>
+          <h3 class="h3 zw-mt" style="margin-bottom:12px">Результат подбора</h3>
+          <div id="strategyResult"></div>
+        </div>
+      </section>
+
+      <!-- ===== ТЕСТЫ ===== -->
+      <section class="tab-panel" id="panel-tests">
+        <div class="eyebrow eyebrow--line">Проверка соединения</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Тесты</h2>
+        <p class="lead" style="margin:0 0 16px">Селф-тесты подключения к интернету: DNS, ping, HTTP/TLS к Discord, YouTube, Google, Cloudflare и проверка DPI-заморозки.</p>
+        <div class="zw-row">
+          <button class="btn btn--primary" id="btnQuickTest2"><svg class="icon"><use href="#i-zap"/></svg><span class="btn__in">Быстрый тест связи</span></button>
+          <button class="btn btn--outline" id="btnFullTest2"><svg class="icon"><use href="#i-chart"/></svg><span class="btn__in">Полный тест стратегий</span></button>
+        </div>
+        <div class="progress" id="testProgress" style="display:none;margin-top:14px"><i></i></div>
+        <div class="zw-log zw-mt" id="testLog" style="display:none"></div>
+        <div id="testResultsPanel" style="display:none;margin-top:18px">
+          <div class="eyebrow eyebrow--line">Результаты</div>
+          <h3 class="h3 zw-mt" style="margin-bottom:12px">Результаты теста</h3>
+          <div id="testResults"></div>
+        </div>
+      </section>
+
+      <!-- ===== ДИАГНОСТИКА ===== -->
+      <section class="tab-panel" id="panel-diagnostics">
+        <div class="eyebrow eyebrow--line">Проверка и исправление</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Диагностика</h2>
+        <p class="lead" style="margin:0 0 16px">Проверяет систему и пытается исправлять автоматически: TCP timestamps, конфликты служб, WinDivert, DNS, hosts и кэш Discord.</p>
+        <div class="zw-row">
+          <button class="btn btn--primary" id="btnDiag"><svg class="icon"><use href="#i-shield"/></svg><span class="btn__in">Запустить диагностику</span></button>
+          <label class="small muted" style="display:flex;gap:8px;align-items:center">
+            <input type="checkbox" id="diagAutoFix" checked> пытаться исправлять автоматически
+          </label>
+        </div>
+        <div class="progress" id="diagProgress" style="display:none;margin-top:14px"><i></i></div>
+        <div class="zw-log zw-mt" id="diagLog" style="display:none"></div>
+        <div id="diagResultsPanel" style="display:none;margin-top:18px">
+          <div class="eyebrow eyebrow--line">Найдено</div>
+          <h3 class="h3 zw-mt" style="margin-bottom:12px">Найденные проблемы</h3>
+          <div id="diagResults"></div>
+        </div>
+      </section>
+
+      <!-- ===== ЛИСТЫ ===== -->
+      <section class="tab-panel" id="panel-lists">
+        <div class="eyebrow eyebrow--line">Редактирование списков</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Листы</h2>
+        <p class="lead" style="margin:0 0 16px">Редактируйте списки zapret прямо из сайта. Изменения применяются сразу, служба перезапускается по необходимости.</p>
+        <div class="grid-32">
+          <div class="zw-sb" id="listSidebar" style="min-height:300px">
+            <div class="zw-hint" style="margin:14px">Загрузка списков…</div>
+          </div>
+          <div>
+            <div class="zw-statbar" id="listInfo"></div>
+            <div class="zw-editor" id="listEditorWrap" style="display:none">
+              <textarea id="listEditor" spellcheck="false"></textarea>
+              <div class="zw-row zw-mt">
+                <button class="btn btn--primary" id="btnSaveList"><svg class="icon"><use href="#i-upload"/></svg><span class="btn__in">Сохранить лист</span></button>
+                <button class="btn btn--outline" id="btnRevertList"><svg class="icon"><use href="#i-refresh"/></svg><span class="btn__in">Сбросить</span></button>
+                <button class="btn btn--ghost" id="btnRestartAfterList"><svg class="icon"><use href="#i-refresh"/></svg><span class="btn__in">Перезапустить службу</span></button>
+                <span class="sp small muted" id="listSavedHint"></span>
+              </div>
+            </div>
+            <div class="zw-hint" id="listEmpty" style="display:none">Выберите лист для редактирования.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== ОБНОВЛЕНИЕ ===== -->
+      <section class="tab-panel" id="panel-update">
+        <div class="eyebrow eyebrow--line">Компоненты</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Обновление</h2>
+        <p class="lead" style="margin:0 0 16px">Автоматическая загрузка обновлённых компонентов из репозитория zapret Flowseal (или вашего гита).</p>
+
+        <div class="grid-2">
+          <div class="zw-card"><div class="lbl">Локальная версия</div><div class="val" id="updLocal">—</div><div class="ext" id="updLocalCommit">—</div></div>
+          <div class="zw-card"><div class="lbl">Доступная версия</div><div class="val" id="updRemote">—</div><div class="ext" id="updRemoteCommit">—</div></div>
+        </div>
+        <div class="zw-row zw-mt">
+          <button class="btn btn--outline" id="btnUpdCheck"><svg class="icon"><use href="#i-refresh"/></svg><span class="btn__in">Проверить</span></button>
+          <button class="btn btn--primary" id="btnUpdApply"><svg class="icon"><use href="#i-download"/></svg><span class="btn__in">Обновить сейчас</span></button>
+          <span class="small muted" id="updStatus"></span>
+        </div>
+        <div class="progress" id="updProgress" style="display:none;margin-top:12px"><i></i></div>
+        <div class="zw-log zw-mt" id="updLog" style="display:none"></div>
+
+        <div class="zw-sep"></div>
+        <div class="eyebrow eyebrow--line">Распаковка из гита</div>
+        <h3 class="h3 zw-mt" style="margin-bottom:8px">Скачать и распаковать zapret</h3>
+        <div class="zw-hint">Приложение скачивает свежий zapret из гита и распаковывает его. Можно выбрать место: во внутренний каталог апплика (рядом с exe) или в любую папку.</div>
+        <div class="grid-2">
+          <label class="field"><span>Место распаковки</span>
+            <select id="unpackTarget">
+              <option value="internal">Внутренний каталог апплика</option>
+              <option value="custom">Своя папка…</option>
+            </select></label>
+          <label class="field" id="unpackPathWrap" style="display:none"><span>Путь к папке</span>
+            <input id="unpackPath" placeholder="например, C:\zapret"></label>
+        </div>
+        <div class="zw-row zw-mt">
+          <button class="btn btn--primary" id="btnUnpack"><svg class="icon"><use href="#i-package"/></svg><span class="btn__in">Скачать и распаковать</span></button>
+          <span class="small muted" id="unpackStatus"></span>
+        </div>
+        <div class="progress" id="unpackProgress" style="display:none;margin-top:12px"><i></i></div>
+        <div class="zw-log zw-mt" id="unpackLog" style="display:none"></div>
+
+        <div class="zw-sep"></div>
+        <div class="eyebrow eyebrow--line">Источник обновлений</div>
+        <h3 class="h3 zw-mt" style="margin-bottom:12px">Репозиторий</h3>
+        <div class="grid-2">
+          <label class="field"><span>Владелец (GitHub)</span><input id="setOwner" value="Flowseal"></label>
+          <label class="field"><span>Репозиторий</span><input id="setRepo" value="zapret-discord-youtube"></label>
+          <label class="field"><span>Ветка</span><input id="setBranch" value="main"></label>
+          <label class="field"><span>Режим</span>
+            <select id="setMode">
+              <option value="branch">Ветка (main) — самый свежий код</option>
+              <option value="release">Релиз — стабильная версия с проверкой SHA256</option>
+            </select></label>
+        </div>
+        <div class="zw-row">
+          <button class="btn btn--outline" id="btnSaveRepo"><svg class="icon"><use href="#i-check"/></svg><span class="btn__in">Сохранить источник</span></button>
+          <span class="small muted">Позже укажите свой репозиторий — автообновление будет брать компоненты оттуда.</span>
+        </div>
+      </section>
+
+      <!-- ===== НАСТРОЙКИ ===== -->
+      <section class="tab-panel" id="panel-settings">
+        <div class="eyebrow eyebrow--line">Параметры</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:6px">Настройки</h2>
+        <p class="lead" style="margin:0 0 18px">Путь, порт, PIN, автозапуск, автоисправление и проверка обновлений.</p>
+        <div class="grid-2">
+          <label class="field"><span>Папка с zapret (где service.bat)</span><input id="setZapretPath" placeholder="автоопределение"></label>
+          <label class="field"><span>Порт веб-интерфейса</span><input id="setPort" type="number" min="1" max="65535"></label>
+          <label class="field"><span>PIN-код для входа (пусто — без кода)</span><input id="setPin" type="password" placeholder="необязательно"></label>
+          <label class="field"><span>Интервал проверки обновлений (часы)</span><input id="setInterval" type="number" min="1" max="168"></label>
+        </div>
+        <div class="checkline"><div>Автозапуск службы при старте
+          <div class="small muted">если служба установлена, но остановлена</div></div>
+          <label class="switch"><input type="checkbox" id="setAutoStart"><span class="slider"></span></label></div>
+        <div class="checkline"><div>Автоматически исправлять проблемы
+          <div class="small muted">TCP timestamps, конфликты, WinDivert, DNS</div></div>
+          <label class="switch"><input type="checkbox" id="setAutoFix"><span class="slider"></span></label></div>
+        <div class="checkline"><div>Проверять обновления автоматически
+          <div class="small muted">интервал: <span id="intervalLabel">6</span> ч</div></div>
+          <label class="switch"><input type="checkbox" id="setAutoUpd"><span class="slider"></span></label></div>
+        <div class="checkline"><div>Применять обновления автоматически
+          <div class="small muted">иначе только уведомление</div></div>
+          <label class="switch"><input type="checkbox" id="setAutoUpdApply"><span class="slider"></span></label></div>
+        <div class="zw-row zw-mt">
+          <button class="btn btn--primary" id="btnSaveSettings"><svg class="icon"><use href="#i-check"/></svg><span class="btn__in">Сохранить настройки</span></button>
+          <button class="btn btn--ghost" id="btnOpenLog"><svg class="icon"><use href="#i-file"/></svg><span class="btn__in">Открыть журнал</span></button>
+        </div>
+      </section>
+
+      <!-- ===== СПРАВКА ===== -->
+      <section class="tab-panel" id="panel-help">
+        <div class="eyebrow eyebrow--line">Руководство</div>
+        <h2 class="h2 zw-mt" style="margin-bottom:18px">Справка</h2>
+        <div class="zw-card" style="margin-bottom:14px">
+          <h3 class="h3" style="margin-bottom:10px">Быстрый старт</h3>
+          <ol style="padding-left:20px;line-height:1.8;margin:0">
+            <li>Запустите <code>zapret-web.exe</code>. При первом запуске нажмите «Да» в окне контроля учётных записей (нужны права администратора).</li>
+            <li>Откроется браузер с этим интерфейсом. Подождите интро.</li>
+            <li>Нажмите <b>«Быстрый тест»</b> — проверится интернет.</li>
+            <li>Нажмите <b>«Подобрать автоматически»</b> — приложение найдёт рабочую стратегию и установит её в автозапуск.</li>
+            <li>Если всё уже работает — ничего не делайте. Интерфейс можно просто закрыть.</li>
+          </ol>
+        </div>
+        <div class="zw-card" style="margin-bottom:14px">
+          <h3 class="h3" style="margin-bottom:10px">Частые проблемы</h3>
+          <p style="line-height:1.7;margin:0 0 8px"><b>Нет интернета совсем.</b> Проверьте кабель/Wi-Fi, роутер, баланс. Запустите диагностику.</p>
+          <p style="line-height:1.7;margin:0 0 8px"><b>Интернет есть, но Discord/YouTube не открываются.</b> Включите Secure DNS (DNS-over-HTTPS) в браузере, затем запустите полный тест стратегий.</p>
+          <p style="line-height:1.7;margin:0 0 8px"><b>Discord закрылся и не подключается.</b> Диагностика → «Очистить кэш Discord». Также помогает перезапуск службы.</p>
+          <p style="line-height:1.7;margin:0"><b>Антивирус ругается на WinDivert.</b> Это ожидаемо — WinDivert перехватывает трафик. Добавьте папку zapret в исключения антивируса.</p>
+        </div>
+        <div class="zw-card">
+          <h3 class="h3" style="margin-bottom:10px">Номера пунктов меню service.bat (v2.0.0)</h3>
+          <p class="small muted" style="margin:0 0 10px">Старая инструкция с номерами 2 / 8 / 11 / 12 устарела — в версии 2.0.0 их 13.</p>
+          <table class="zw-tbl">
+            <tr><th>№</th><th>Пункт</th><th>Что делает</th></tr>
+            <tr><td>1</td><td>Install / Reinstall Service</td><td>установка выбранной стратегии в автозапуск</td></tr>
+            <tr><td>2</td><td>Remove Services</td><td>удаление службы и WinDivert</td></tr>
+            <tr><td>3</td><td>Check Status</td><td>статус службы и процесса</td></tr>
+            <tr><td>4</td><td>Game Filter</td><td>обход для игр (TCP/UDP-диапазоны)</td></tr>
+            <tr><td>5</td><td>IPSet Filter</td><td>режим списка IP: loaded / none / any</td></tr>
+            <tr><td>6</td><td>Auto-Update Check</td><td>вкл/выкл проверку обновлений</td></tr>
+            <tr><td>7</td><td>YouTube WS</td><td>дополнительный профиль для видео YouTube</td></tr>
+            <tr><td>8</td><td>Replace Active Fakes</td><td>замена активных fake-пакетов</td></tr>
+            <tr><td>9</td><td>Update IPSet List</td><td>обновление ipset-all.txt из репозитория</td></tr>
+            <tr><td>10</td><td>Update Hosts File</td><td>обновление hosts (Telegram, Discord)</td></tr>
+            <tr><td>11</td><td>Check for Updates</td><td>проверка новой версии</td></tr>
+            <tr><td>12</td><td>Run Diagnostics</td><td>диагностика + очистка кэша Discord</td></tr>
+            <tr><td>13</td><td>Run Tests</td><td>тест стратегий</td></tr>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ============ ЛОГИН ============ -->
+<div class="modal-backdrop" id="loginOverlay" style="display:none">
+  <div class="modal" style="width:340px">
+    <h2 class="h3" style="margin-top:0">Вход</h2>
+    <p class="small muted">Введите PIN-код, установленный в настройках</p>
+    <label class="field"><input type="password" id="loginPin" placeholder="PIN-код"></label>
+    <button class="btn btn--primary btn--block" id="btnLogin"><span class="btn__in">Войти</span></button>
+    <p class="small err" id="loginErr" style="display:none;color:#fff">Неверный PIN-код</p>
+  </div>
+</div>
+
+<script src="/last-ui.js"></script>
+<script>
+"use strict";
+/* ============ глобальное состояние ============ */
+let PIN = sessionStorage.getItem("zw_pin") || "";
+let STATUS = null;
+let ACTIVE_JOB = null;
+let _stratKey = "";
+let _settingsApplied = false;
+let _listFiles = [];
+let _activeList = null;
+let _listDirty = false;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+/* ============ API ============ */
+async function api(action, body) {
+  body = Object.assign({action: action}, body || {});
+  const res = await fetch("/api/action", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-Zapret-Pin": PIN},
+    body: JSON.stringify(body)
+  });
+  if (res.status === 401) { showLogin(); throw new Error("unauthorized"); }
+  return res.json();
+}
+async function apiGet(path) {
+  const res = await fetch(path, {headers: {"X-Zapret-Pin": PIN}});
+  if (res.status === 401) { showLogin(); throw new Error("unauthorized"); }
+  return res.json();
+}
+
+function toast(msg, kind) {
+  const icon = kind === "ok" ? "i-check" : kind === "err" ? "i-x" : "i-info";
+  LS.toast("Уведомление", msg, icon, true);
+}
+function showLogin() { $("loginOverlay").style.display = "flex"; $("loginOverlay").classList.add("is-open"); }
+function hideLogin() { $("loginOverlay").style.display = "none"; $("loginOverlay").classList.remove("is-open"); }
+
+$("btnLogin").onclick = async () => {
+  const pin = $("loginPin").value;
+  const r = await api("login", {pin: pin});
+  if (r.ok) { PIN = pin; sessionStorage.setItem("zw_pin", pin); hideLogin(); refresh(); }
+  else $("loginErr").style.display = "block";
+};
+$("loginPin").addEventListener("keydown", e => { if (e.key === "Enter") $("btnLogin").click(); });
+
+/* ============ навигация ============ */
+function switchTab(name) {
+  document.querySelectorAll(".sidenav__item").forEach(b => b.classList.toggle("is-active", b.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("is-active", p.id === "panel-" + name));
+  document.querySelectorAll(".ls-sidebar__foot .zw-card").forEach(() => {});
+  if (name === "update") loadUpdateTab();
+  if (name === "lists") loadListsIfNeeded();
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+document.querySelectorAll(".sidenav__item").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+const burger = $("lsBurger");
+if (burger) {
+  burger.onclick = () => {
+    const sb = document.querySelector(".ls-sidebar");
+    const sc = $("sideScrim");
+    const open = sb.classList.toggle("is-open");
+    sc.classList.toggle("is-on", open);
+  };
+}
+const scrim = $("sideScrim");
+if (scrim) scrim.onclick = () => {
+  document.querySelector(".ls-sidebar").classList.remove("is-open");
+  scrim.classList.remove("is-on");
+};
+
+/* ============ статус ============ */
+async function refresh() {
+  try {
+    STATUS = await apiGet("/api/status");
+    if (STATUS.pin_set && !PIN) showLogin();
+    renderStatus();
+  } catch (e) { console.error(e); }
+}
+
+function badge(level, text) {
+  return `<span class="zw-badge ${level}"><span class="d"></span>${text}</span>`;
+}
+
+function renderStatus() {
+  if (!STATUS) return;
+  const s = STATUS.service;
+  const badges = [];
+  const stMap = {RUNNING: ["ok", "служба работает"], START_PENDING: ["warn", "запускается"],
+                 STOPPED: ["warn", "остановлена"], NOT_INSTALLED: ["err", "не установлена"],
+                 UNSUPPORTED: ["warn", "не Windows"], UNKNOWN: ["warn", "неизвестно"]};
+  const [cls, txt] = stMap[s.state] || ["warn", s.state];
+  badges.push(badge(cls, txt));
+  badges.push(badge(s.winws_running ? "ok" : "warn", s.winws_running ? "winws2 работает" : "winws2 не запущен"));
+  badges.push(badge(STATUS.update_available ? "warn" : "ok", STATUS.update_available ? "есть обновление" : "обновлений нет"));
+  badges.push(badge(STATUS.admin ? "ok" : "warn", STATUS.admin ? "администратор" : "без прав администратора"));
+  $("topBadges").innerHTML = badges.join("");
+
+  $("footState").textContent = cls === "ok" ? "Служба работает" : (cls === "err" ? "Служба не установлена" : txt);
+  $("footRoot").textContent = STATUS.root_ok ? STATUS.zapret_root : "папка zapret не найдена";
+
+  const cards = [];
+  const card = (label, value, extra) => `<div class="zw-card"><div class="lbl">${label}</div><div class="val">${value}</div>${extra ? `<div class="ext">${extra}</div>` : ""}</div>`;
+  cards.push(card("Служба", s.state, s.strategy ? "стратегия: " + s.strategy : "стратегия не установлена"));
+  cards.push(card("winws2.exe", s.winws_running ? "работает" : "не запущен", "WinDivert: " + s.windivert));
+  cards.push(card("Версия", STATUS.version || "—", "удалённая: " + (STATUS.remote.version || "—")));
+  cards.push(card("IPSet Filter", STATUS.settings.ipset.mode, STATUS.settings.ipset.lines != null ? STATUS.settings.ipset.lines + " строк" : ""));
+  cards.push(card("Game Filter", STATUS.settings.game_filter.status || "—", "tcp: " + (STATUS.settings.game_filter.tcp || "—") + " · udp: " + (STATUS.settings.game_filter.udp || "—")));
+  cards.push(card("YouTube WS", STATUS.settings.youtube_ws.mode || "—", "запрошено: " + (STATUS.settings.youtube_ws.requested || "—")));
+  cards.push(card("Автообновление", STATUS.config.auto_update_check ? "включено" : "выключено", "режим: " + STATUS.config.update_mode + " · интервал: " + STATUS.config.update_interval_hours + " ч"));
+  cards.push(card("Проверка в репо", STATUS.settings.check_updates ? "вкл" : "выкл", "файл check_updates.enabled"));
+  cards.push(card("Стратегий", STATUS.strategy_count, "папка: " + STATUS.zapret_root));
+  $("statusCards").innerHTML = cards.join("");
+
+  renderStrategies();
+  if (!_settingsApplied) { applySettingsToForm(); _settingsApplied = true; }
+}
+
+/* ============ журнал ============ */
+async function loadLog() {
+  try {
+    const d = await apiGet("/api/log");
+    const lines = (d.log || []).slice(-40);
+    $("eventLog").textContent = lines.join("\n");
+    $("eventLog").scrollTop = $("eventLog").scrollHeight;
+  } catch (e) {}
+}
+
+/* ============ стратегии ============ */
+function renderStrategies() {
+  if (!STATUS) return;
+  const cur = STATUS.service.strategy;
+  const key = STATUS.strategy_count + "|" + cur + "|" + STATUS.strategies.map(s => s.name).join(",");
+  if (key === _stratKey) return;
+  _stratKey = key;
+  const grid = $("strategyGrid");
+  grid.innerHTML = "";
+  STATUS.strategies.forEach(st => {
+    const d = el("div", "zw-strategy" + (st.name === cur ? " cur" : ""));
+    d.innerHTML = `<div class="nm">${escapeHtml(st.name)}</div>
+      <div class="ds">${escapeHtml(st.description)}</div>
+      <div class="zw-row">
+        <button class="btn btn--sm ${st.name === cur ? "btn--ghost" : "btn--primary"} btn--cut" data-install="${escapeHtml(st.name)}"><span class="btn__in">${st.name === cur ? "Установлена" : "Установить"}</span></button>
+        <button class="btn btn--sm btn--outline btn--cut" data-test="${escapeHtml(st.name)}"><span class="btn__in">Тест</span></button>
+        ${st.name === cur ? '<span class="zw-tag ok">текущая</span>' : ""}
+      </div>`;
+    grid.appendChild(d);
+  });
+  grid.querySelectorAll("[data-install]").forEach(b => b.onclick = () => installStrategy(b.dataset.install));
+  grid.querySelectorAll("[data-test]").forEach(b => b.onclick = () => testSingleStrategy(b.dataset.test));
+}
+
+async function installStrategy(name) {
+  if (!confirm("Установить стратегию «" + name + "» в автозапуск?\nСлужба будет перезапущена.")) return;
+  await runJob("install_strategy", {name: name}, "Установка " + name);
+}
+async function testSingleStrategy(name) {
+  if (!confirm("Протестировать «" + name + "»? Служба будет временно остановлена.")) return;
+  await runJob("full_test", {configs: [name], auto_install: false}, "Тест " + name);
+}
+$("btnAutoPick").onclick = async () => {
+  if (!confirm("Запустить автоматический подбор стратегии?\nЭто займёт несколько минут: каждая стратегия запускается и проверяется.")) return;
+  await runJob("full_test", {configs: "all", auto_install: $("autoInstallBest").checked}, "Автоподбор стратегии", true);
+};
+$("btnTestAll").onclick = async () => {
+  await runJob("full_test", {configs: "all", auto_install: false}, "Полный тест стратегий", true);
+};
+
+/* ============ джобы ============ */
+function jobPanels(type) {
+  if (type === "diagnostics") return {log: "diagLog", prog: "diagProgress"};
+  if (type === "update_apply" || type === "update_check") return {log: "updLog", prog: "updProgress"};
+  if (type === "unpack") return {log: "unpackLog", prog: "unpackProgress"};
+  return {log: "testLog", prog: "testProgress"};
+}
+
+async function runJob(type, payload, title, showInTests) {
+  const r = await api(type, payload);
+  if (!r.job) { toast(r.error || "Не удалось запустить задачу", "err"); return; }
+  const panels = jobPanels(type);
+  ACTIVE_JOB = {id: r.job, type: type, title: title || type, panels: panels};
+  const panel = $(panels.log);
+  panel.style.display = "block";
+  panel.textContent = "";
+  const prog = $(panels.prog);
+  prog.style.display = "block";
+  const bar = prog.querySelector("i");
+  if (bar) bar.style.width = "0%";
+  pollJob();
+}
+
+async function pollJob() {
+  if (!ACTIVE_JOB) return;
+  try {
+    const r = await fetch("/api/job/" + ACTIVE_JOB.id, {headers: {"X-Zapret-Pin": PIN}});
+    const j = await r.json();
+    if (!j || j.error === "no job") { ACTIVE_JOB = null; return; }
+    const panel = $(ACTIVE_JOB.panels.log);
+    panel.textContent = (j.log || []).join("\n");
+    panel.scrollTop = panel.scrollHeight;
+    const bar = $(ACTIVE_JOB.panels.prog).querySelector("i");
+    if (bar) bar.style.width = (j.progress || 0) + "%";
+    if (j.status === "running") { setTimeout(pollJob, 800); return; }
+    const panels = ACTIVE_JOB.panels;
+    ACTIVE_JOB = null;
+    $(panels.prog).style.display = "none";
+    if (j.status === "error") toast("Ошибка: " + (j.error || "неизвестная"), "err");
+    else { toast((j.title || "Задача") + ": готово", "ok"); onJobDone(j); }
+    refresh();
+  } catch (e) { setTimeout(pollJob, 1200); }
+}
+
+function onJobDone(j) {
+  if (j.type === "quick_test" && j.result) renderQuickResults(j.result);
+  else if (j.type === "full_test" && j.result) renderFullResults(j.result);
+  else if (j.type === "diagnostics" && j.result) renderDiagResults(j.result);
+  else if (j.type === "update_check") { loadUpdateTab(); }
+  else if (j.type === "update_apply") { loadUpdateTab(); toast("Обновление завершено", "ok"); }
+  else if (j.type === "unpack") { loadUpdateTab(); refresh(); }
+  else if (j.type === "install" && j.result) { if (j.result.state === "RUNNING") toast("Стратегия установлена и запущена", "ok"); }
+}
+
+/* ============ тесты ============ */
+$("btnQuickTest").onclick = () => runJob("quick_test", {}, "Быстрый тест", true);
+$("btnQuickTest2").onclick = () => runJob("quick_test", {}, "Быстрый тест", true);
+$("btnFullTest2").onclick = () => runJob("full_test", {configs: "all", auto_install: false}, "Полный тест стратегий", true);
+
+function renderQuickResults(res) {
+  $("testResultsPanel").style.display = "block";
+  const box = $("testResults");
+  const vMap = {ok: ["ok", "Всё работает"], no_internet: ["err", "Нет интернета"],
+    dns_problem: ["warn", "Проблема DNS"], blocked: ["err", "Discord/YouTube заблокированы"],
+    dpi_suspected: ["warn", "Вероятна DPI-заморозка"]};
+  const [cls, txt] = vMap[res.verdict] || ["warn", res.verdict];
+  let html = `<div class="zw-hint" style="border-left-color:${cls === "ok" ? "#fff" : "var(--ls-muted)"}">${escapeHtml(res.text)}</div><table class="zw-tbl"><tr><th>Проверка</th><th>Тип</th><th>Результат</th></tr>`;
+  (res.results || []).forEach(r => {
+    let result = "";
+    if (r.kind === "dns") result = r.ok ? "OK: " + r.ips.join(", ") : "ошибка: " + r.error;
+    else if (r.kind === "ping") result = "получено " + r.received + "/" + r.sent + (r.loss != null ? " (потери " + r.loss + "%)" : "");
+    else if (r.kind === "url") { const ok = anyOk(r); result = (ok ? "HTTP/TLS ок [" : "ошибка [") + ["http", "tls12", "tls13"].filter(k => r[k]).map(k => k + ": " + r[k]).join(", ") + (ok ? "]" : "] " + (r.error || "")); }
+    else if (r.kind === "dpi") result = r.verdict + " (" + r.detail + ")";
+    html += `<tr><td>${escapeHtml(r.name)}</td><td>${r.kind}</td><td>${escapeHtml(String(result))}</td></tr>`;
+  });
+  html += "</table>";
+  box.innerHTML = html;
+  const vb = $("verdictBox");
+  vb.style.display = "block";
+  vb.className = "zw-hint";
+  vb.textContent = res.text;
+}
+function anyOk(r) { return !!(r.http || r.tls12 || r.tls13); }
+
+function renderFullResults(res) {
+  $("strategyResultPanel").style.display = "block";
+  const box = $("strategyResult");
+  let html = "";
+  if (res.best) html += `<div class="zw-hint" style="border-left-color:${res.best.score > 0 ? "#fff" : "var(--ls-muted)"}">Лучшая стратегия: <b>${escapeHtml(res.best.name)}</b> — ${res.best.score}/${res.targets} целей ${res.installed ? "· установлена" : ""}</div>`;
+  html += '<table class="zw-tbl"><tr><th>Стратегия</th><th>Discord/YouTube</th><th>Прогресс</th></tr>';
+  (res.table || []).forEach(t => {
+    const pct = res.targets ? Math.round(t.score * 100 / res.targets) : 0;
+    html += `<tr><td>${escapeHtml(t.name)}</td><td>${t.score}/${t.total}</td><td style="width:40%"><div class="zw-score"><i style="width:${pct}%"></i></div></td></tr>`;
+  });
+  html += "</table>";
+  box.innerHTML = html;
+  $("strategyResultPanel").scrollIntoView({behavior: "smooth"});
+}
+
+/* ============ диагностика ============ */
+$("btnDiagnostics").onclick = () => runJob("diagnostics", {auto_fix: $("diagAutoFix").checked}, "Диагностика", true);
+$("btnDiag").onclick = () => runJob("diagnostics", {auto_fix: $("diagAutoFix").checked}, "Диагностика", true);
+
+function renderDiagResults(res) {
+  $("diagResultsPanel").style.display = "block";
+  const counts = res.counts || {};
+  const box = $("diagResults");
+  let html = `<div class="zw-row" style="margin-bottom:10px">
+    <span class="zw-tag ok">ок: ${counts.ok || 0}</span>
+    <span class="zw-tag warn">предупреждений: ${counts.warn || 0}</span>
+    <span class="zw-tag err">ошибок: ${counts.error || 0}</span></div>`;
+  html += '<table class="zw-tbl"><tr><th></th><th>Проблема</th><th></th></tr>';
+  (res.issues || []).forEach(i => {
+    const tag = i.level === "ok" ? "ok" : i.level === "warn" ? "warn" : "err";
+    const sign = i.level === "ok" ? "✓" : i.level === "warn" ? "!" : "×";
+    html += `<tr><td><span class="zw-tag ${tag}">${sign}</span></td>
+      <td><div>${escapeHtml(i.title)}</div><div class="small muted">${escapeHtml(i.detail || "")}</div></td>
+      <td>${i.fix ? `<button class="btn btn--sm btn--outline btn--cut" data-fix="${i.fix}"><span class="btn__in">${escapeHtml(i.fix_label || "Исправить")}</span></button>` : ""}</td></tr>`;
+  });
+  html += "</table>";
+  box.innerHTML = html;
+  box.querySelectorAll("[data-fix]").forEach(b => b.onclick = async () => {
+    await runJob("fix", {fix: b.dataset.fix}, "Исправление", true);
+  });
+}
+
+/* ============ обновление ============ */
+function loadUpdateTab() {
+  if (!STATUS) return;
+  $("updLocal").textContent = STATUS.version || "—";
+  $("updLocalCommit").textContent = STATUS.config.installed_commit
+    ? "коммит " + STATUS.config.installed_commit.substring(0, 10) : "коммит не известен";
+  $("updRemote").textContent = STATUS.remote.version || "—";
+  $("updRemoteCommit").textContent = STATUS.remote.commit
+    ? "коммит " + STATUS.remote.commit.substring(0, 10) + " · " + (STATUS.remote.commit_date || "—") : "—";
+  $("updStatus").textContent = STATUS.last_update_check
+    ? "последняя проверка: " + new Date(STATUS.last_update_check * 1000).toLocaleString("ru-RU") : "проверка ещё не выполнялась";
+  // настройки распаковки
+  const t = STATUS.config.unpack_target || "internal";
+  $("unpackTarget").value = t;
+  $("unpackPathWrap").style.display = t === "custom" ? "" : "none";
+  $("unpackPath").value = STATUS.config.unpack_path || "";
+}
+$("btnUpdCheck").onclick = async () => {
+  $("updProgress").style.display = "block"; $("updLog").style.display = "block"; $("updLog").textContent = "";
+  await runJob("update_check", {}, "Проверка обновлений", false);
+  setTimeout(() => loadUpdateTab(), 1000);
+};
+$("btnUpdApply").onclick = async () => {
+  if (!confirm("Обновить компоненты zapret из репозитория?\nСлужба будет перезапущена, создастся резервная копия.")) return;
+  $("updProgress").style.display = "block"; $("updLog").style.display = "block"; $("updLog").textContent = "";
+  ACTIVE_JOB = null;
+  const r = await api("update_apply", {});
+  ACTIVE_JOB = {id: r.job, type: "update_apply", title: "Обновление", panels: jobPanels("update_apply")};
+  pollJob();
+};
+$("btnSaveRepo").onclick = async () => {
+  const r = await api("save_settings", {repo_owner: $("setOwner").value, repo_name: $("setRepo").value,
+    repo_branch: $("setBranch").value, update_mode: $("setMode").value});
+  toast(r.ok ? "Источник сохранён" : "Ошибка: " + (r.detail || ""), r.ok ? "ok" : "err");
+  refresh();
+};
+
+/* ============ распаковка ============ */
+$("unpackTarget").onchange = () => {
+  $("unpackPathWrap").style.display = $("unpackTarget").value === "custom" ? "" : "none";
+};
+$("btnUnpack").onclick = async () => {
+  const target = $("unpackTarget").value;
+  const custom_path = $("unpackPath").value.trim();
+  if (target === "custom" && !custom_path) { toast("Укажите путь к папке", "err"); return; }
+  if (!confirm("Скачать zapret из гита и распаковать?\n" + (target === "internal" ? "Внутренний каталог апплика." : "В: " + custom_path))) return;
+  $("unpackProgress").style.display = "block"; $("unpackLog").style.display = "block"; $("unpackLog").textContent = "";
+  $("unpackStatus").textContent = "Скачивание…";
+  await runJob("unpack_zapret", {target: target, custom_path: custom_path}, "Распаковка zapret", false);
+  $("unpackStatus").textContent = "";
+};
+
+/* ============ Листы ============ */
+async function loadListsIfNeeded() {
+  if (_listFiles.length) { renderListSidebar(); return; }
+  try {
+    const d = await apiGet("/api/lists");
+    _listFiles = d.files || [];
+    const cnt = document.querySelector("#navListCount");
+    if (cnt) { cnt.textContent = _listFiles.length; cnt.hidden = _listFiles.length === 0; }
+    renderListSidebar();
+  } catch (e) {
+    $("listSidebar").innerHTML = '<div class="zw-hint" style="margin:14px">Ошибка загрузки списков</div>';
+  }
+}
+
+function renderListSidebar() {
+  const box = $("listSidebar");
+  if (!_listFiles.length) { box.innerHTML = '<div class="zw-hint" style="margin:14px">Списки не найдены.</div>'; return; }
+  box.innerHTML = "";
+  _listFiles.forEach(f => {
+    const item = el("div", "zw-list-item" + (_activeList === f.path ? " active" : ""));
+    item.innerHTML = `<svg class="icon"><use href="#i-file"/></svg>
+      <div><div class="nm">${escapeHtml(f.name)}</div><div class="ln" style="color:var(--ls-dim)">${escapeHtml(f.path)}</div></div>
+      <div class="mt">${f.lines} стр</div>`;
+    item.onclick = () => openList(f.path);
+    box.appendChild(item);
+  });
+}
+
+async function openList(path) {
+  _activeList = path;
+  _listDirty = false;
+  renderListSidebar();
+  try {
+    const d = await apiGet("/api/list?path=" + encodeURIComponent(path));
+    if (d.error) { toast(d.error, "err"); return; }
+    $("listEditorWrap").style.display = "block";
+    $("listEmpty").style.display = "none";
+    const ta = $("listEditor");
+    ta.value = d.text;
+    ta.dataset.path = path;
+    const f = _listFiles.find(x => x.path === path);
+    $("listInfo").innerHTML = `<span class="zw-tag">${escapeHtml(path)}</span>
+      <span class="small muted">${(d.text.match(/\n/g) || []).length + 1} строк · ${(d.text.length / 1024).toFixed(1)} КБ</span>`;
+    $("listSavedHint").textContent = "";
+  } catch (e) { toast("Не удалось открыть лист", "err"); }
+}
+
+$("listEditor").addEventListener("input", () => {
+  _listDirty = true;
+  $("listSavedHint").textContent = "изменено — не сохранено";
+});
+
+$("btnSaveList").onclick = async () => {
+  if (!_activeList) return;
+  const text = $("listEditor").value;
+  $("btnSaveList").disabled = true;
+  try {
+    const r = await api("list_save", {path: _activeList, text: text});
+    if (r.ok) {
+      _listDirty = false;
+      $("listSavedHint").textContent = "сохранено ✓";
+      toast("Лист сохранён и применён", "ok");
+      // обновляем метаданные
+      const f = _listFiles.find(x => x.path === _activeList);
+      if (f) { f.lines = (text.match(/\n/g) || []).length + 1; f.size = text.length; }
+      renderListSidebar();
+      refresh();
+    } else {
+      toast(r.error || "Ошибка сохранения", "err");
+    }
+  } catch (e) { toast("Ошибка сохранения", "err"); }
+  $("btnSaveList").disabled = false;
+};
+
+$("btnRevertList").onclick = async () => {
+  if (!_activeList) return;
+  const d = await apiGet("/api/list?path=" + encodeURIComponent(_activeList));
+  if (d.error) return;
+  $("listEditor").value = d.text;
+  _listDirty = false;
+  $("listSavedHint").textContent = "";
+  toast("Сбросён до сохранённого", "ok");
+};
+
+$("btnRestartAfterList").onclick = async () => {
+  if (!_activeList) return;
+  toast("Перезапуск службы после правки листа", "ok");
+  await runJob("restart_service", {}, "Перезапуск службы", true);
+};
+
+/* ============ настройки ============ */
+function applySettingsToForm() {
+  if (!STATUS) return;
+  const c = STATUS.config;
+  $("setZapretPath").value = c.zapret_path || "";
+  $("setPort").value = c.port;
+  $("setPin").value = "";
+  $("setAutoStart").checked = !!c.auto_start_service;
+  $("setAutoFix").checked = !!c.auto_fix;
+  $("setAutoUpd").checked = !!c.auto_update_check;
+  $("setInterval").value = c.update_interval_hours;
+  $("setAutoUpdApply").checked = !!c.auto_update_apply;
+  $("setOwner").value = c.repo_owner; $("setRepo").value = c.repo_name;
+  $("setBranch").value = c.repo_branch; $("setMode").value = c.update_mode;
+  $("intervalLabel").textContent = c.update_interval_hours;
+  $("diagAutoFix").checked = !!c.auto_fix;
+}
+$("btnSaveSettings").onclick = async () => {
+  const r = await api("save_settings", {
+    zapret_path: $("setZapretPath").value, port: parseInt($("setPort").value) || 8765,
+    pin: $("setPin").value, auto_start_service: $("setAutoStart").checked,
+    auto_fix: $("setAutoFix").checked, auto_update_check: $("setAutoUpd").checked,
+    update_interval_hours: parseInt($("setInterval").value) || 6,
+    auto_update_apply: $("setAutoUpdApply").checked,
+    unpack_target: $("unpackTarget").value, unpack_path: $("unpackPath").value
+  });
+  toast(r.ok ? "Настройки сохранены" : "Ошибка: " + (r.detail || ""), r.ok ? "ok" : "err");
+  refresh();
+};
+$("btnOpenLog").onclick = () => window.open("/api/log?pin=" + encodeURIComponent(PIN), "_blank");
+
+/* ============ кнопки службы ============ */
+$("btnStart").onclick = () => runJob("start_service", {}, "Запуск службы", true);
+$("btnStop").onclick = () => runJob("stop_service", {}, "Остановка службы", true);
+$("btnRestart").onclick = () => runJob("restart_service", {}, "Перезапуск службы", true);
+$("btnUpdateCheck").onclick = () => $("btnUpdCheck").click();
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+
+/* ============ старт ============ */
+// запуск интро + лоадер при старте
+window.addEventListener("DOMContentLoaded", async () => {
+  refresh();
+  loadLog();
+  setInterval(refresh, 3000);
+  setInterval(loadLog, 5000);
+});
+</script>
+<script src="/extra.js"></script>
+</body>
+</html>
