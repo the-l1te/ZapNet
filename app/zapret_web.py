@@ -1961,6 +1961,7 @@ def build_status():
         "pin_set": bool(cfg_get("pin")),
         "server_time": now_ts(),
         "build": BUILD,
+        "app_update": APP_UPDATE,
         "job": next(({k: j.get(k, "") for k in ("id", "type", "title", "progress", "current")}
                      for j in list(JOBS.values()) if j["status"] == "running" and j["type"] != "update_check"), None),
         "autostart": IS_WINDOWS and run(["schtasks", "/query", "/tn", "ZapretWeb"])[0] == 0,
@@ -2167,6 +2168,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                  "start_service", "stop_service", "restart_service", "update_apply")
         if action in heavy and any(j["status"] == "running" and j["type"] != "update_check" for j in list(JOBS.values())):
             return self._send_json({"error": "Дождитесь окончания текущей задачи"}, 409)
+
+        if action in heavy and app_busy():
+            return self._send_json({"error": "Идёт обновление программы"}, 409)
+
+        if action == "app_update_check":
+            app_update_check()
+            return self._send_json(APP_UPDATE)
+
+        if action == "app_update_apply":
+            threading.Thread(target=app_update_apply, daemon=True).start()
+            return self._send_json({"ok": True})
 
         if action == "cancel":
             for j in list(JOBS.values()):
@@ -2408,17 +2420,73 @@ def startup_tasks():
 # main
 # --------------------------------------------------------------------------
 
-BUILD = "0.4.3"
+BUILD = "0.5.0"
+
+
+APP_UPDATE = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
+APP_UPDATE_LOCK = threading.Lock()
+SERVER = None
+RESTART = False
+
+
+def app_busy():
+    return APP_UPDATE["state"] in ("waiting", "downloading", "restarting")
+
+
+def app_update_check():
+    import updater
+    with APP_UPDATE_LOCK:
+        if app_busy():
+            return
+        try:
+            latest = updater.check()
+            APP_UPDATE.update(state="available" if latest else "idle", latest=latest, error="")
+        except Exception as e:
+            APP_UPDATE.update(state="error", error="Не удалось проверить обновление: %s" % e)
+            log(APP_UPDATE["error"], "WARN")
+
+
+def app_update_apply():
+    """Ждёт конца задач, качает обновление и перезапускает программу."""
+    global RESTART
+    import updater
+    with APP_UPDATE_LOCK:
+        if APP_UPDATE["state"] not in ("available", "error") or not APP_UPDATE["latest"]:
+            return
+        APP_UPDATE.update(state="waiting", done=0, total=0, file="", error="")
+    while any(j["status"] == "running" for j in list(JOBS.values())):
+        time.sleep(1)
+    APP_UPDATE["state"] = "downloading"
+    messages = []
+
+    def report(msg):
+        messages.append(msg)
+        log(msg)
+
+    ok = updater.update(report, lambda d, t, f: APP_UPDATE.update(done=d, total=t, file=f))
+    if not ok:
+        APP_UPDATE.update(state="error", error=messages[-1] if messages else "Обновление не установлено")
+        return
+    APP_UPDATE["state"] = "restarting"
+    RESTART = True
+    time.sleep(2.5)  # страница успевает показать, что идёт перезапуск
+    SERVER.shutdown()
+
+
+def app_update_loop():
+    time.sleep(6)
+    app_update_check()
+    if APP_UPDATE["state"] == "available":  # при запуске ставим сразу
+        app_update_apply()
+    while True:  # дальше только сообщаем, ставит пользователь
+        time.sleep(1800)
+        app_update_check()
 
 
 def main():
     if sys.stdout is None:  # pythonw
         sys.stdout = sys.stderr = open(os.devnull, "w")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import updater
-    if updater.update(log):
-        subprocess.Popen([sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
-        return
     load_config()
     global ROOT
     ROOT = detect_root()
@@ -2486,10 +2554,17 @@ def main():
             threading.Timer(1.0, lambda: webbrowser.open(url)).start()
         except Exception:
             pass
+    global SERVER
+    SERVER = server
+    threading.Thread(target=app_update_loop, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    if RESTART:
+        server.server_close()
+        rest = [a for a in sys.argv[1:] if a != "--background"]
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--background"] + rest)
 
 
 if __name__ == "__main__":

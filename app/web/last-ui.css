@@ -435,6 +435,16 @@ select.input{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9l8 8 8-8'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 14px center;
 }
+.input--sm{min-height:38px;font-size:13px;width:auto}
+:root{color-scheme:dark}
+input[type=checkbox]{accent-color:#fff;width:16px;height:16px;vertical-align:-3px}
+.switch{display:inline-block;position:relative;flex:none;cursor:pointer}
+.switch .slider{display:block;width:52px;height:26px;border:1px solid var(--ls-line-3);background:var(--ls-panel-3);transform:skewX(-12deg);transition:background .25s}
+.switch .slider::after{content:"";display:block;width:20px;height:18px;margin:3px;background:#fff;transition:transform .25s}
+.switch input:checked+.slider{background:#fff}
+.switch input:checked+.slider::after{transform:translateX(24px);background:#000}
+.switch input:focus-visible+.slider{outline:2px dashed #fff;outline-offset:3px}
+.checkline{display:flex;justify-content:space-between;align-items:center;gap:16px;max-width:620px;padding:10px 0;border-bottom:1px solid var(--ls-line)}
 select.input option{background:var(--ls-panel-2);color:#fff}
 .input-wrap{position:relative}
 .input-wrap>.icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--ls-dim);width:19px;height:19px;pointer-events:none}

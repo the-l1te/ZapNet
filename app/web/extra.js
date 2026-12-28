@@ -11,7 +11,9 @@ css.textContent = `.zx-full{position:fixed;inset:0;z-index:9999;background:#0808
 @media(max-width:920px){header.ls-topbar{flex-wrap:wrap}div.zx-tools{flex-basis:100%}}
 @media(max-width:560px),(max-height:560px){header.ls-topbar{position:static}}
 @media(max-height:560px){div.zx-card{padding:12px 16px;font-size:15px}.zx-card h2{font-size:17px;margin:0 0 4px}.zx-card p{margin:4px 0}.zx-card button{margin-top:6px;padding:8px 14px}}
-.zx-bar button{background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}`;
+div.zx-bar.zx-up{bottom:auto;top:12px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));z-index:9000;box-shadow:0 12px 40px #000}
+.zx-up span{flex:1 1 220px}.zx-up progress{width:100%;height:6px;appearance:none;border:0;background:#2a2a2e}.zx-up progress::-webkit-progress-bar{background:#2a2a2e}.zx-up progress::-webkit-progress-value{background:#fff;transition:width .3s}.zx-up progress::-moz-progress-bar{background:#fff}
+.zx-bar button:not(.btn){background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}`;
 document.head.append(css);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const quint = "cubic-bezier(.22,1,.36,1)";
@@ -56,14 +58,38 @@ const bar = document.createElement("div"); bar.className = "zx-bar"; bar.setAttr
 document.body.append(bar);
 const tools = document.createElement("div"); tools.className = "zx-bar zx-tools";
 tools.style.cssText = "position:static;margin:0;padding:6px;border:0;background:none";
-tools.innerHTML = '<button id="zxAuto">Автозапуск</button><button id="zxHelp">Обучение</button><select id="zxGame"><option value="disabled">Game Filter: выкл</option><option value="all">Game Filter: TCP+UDP</option><option value="tcp">Game Filter: TCP</option><option value="udp">Game Filter: UDP</option></select><button id="zxOff">Завершить работу</button>';
+tools.innerHTML = '<button class="btn btn--outline btn--sm" id="zxAuto">Автозапуск</button><button class="btn btn--outline btn--sm" id="zxHelp">Обучение</button><select class="input input--sm" id="zxGame"><option value="disabled">Game Filter: выкл</option><option value="all">Game Filter: TCP+UDP</option><option value="tcp">Game Filter: TCP</option><option value="udp">Game Filter: UDP</option></select><button class="btn btn--outline btn--sm" id="zxOff">Завершить работу</button>';
 ($("topBadges").parentElement || document.body).append(tools);
 
 let last = null, jid = null, since = 0;
+const up = document.createElement("div"); up.className = "zx-bar zx-up"; up.hidden = true;
+up.innerHTML = '<span></span><button class="btn btn--primary btn--sm" data-go>Обновить</button><button class="btn btn--outline btn--sm" data-later>Позже</button><progress max="100" value="0"></progress>';
+document.body.append(up);
+let build = null, hiddenVer = null, updating = false;
+function showUpdate(u) {
+  updating = ["waiting", "downloading", "restarting"].includes(u.state);
+  const failed = u.state === "error" && u.latest;
+  up.hidden = !(updating || failed || (u.state === "available" && u.latest !== hiddenVer));
+  up.querySelector("span").textContent = {
+    available: `Вышла версия ${u.latest}. Сейчас стоит ${build}.`,
+    waiting: `Вышла версия ${u.latest}. Обновлю, когда закончится текущая задача.`,
+    downloading: u.file ? `Обновление до ${u.latest}: файл ${u.done + 1} из ${u.total}, ${u.file.split("/").pop()}` : `Обновление до ${u.latest}: устанавливаю…`,
+    restarting: `Версия ${u.latest} установлена. Перезапускаю программу…`,
+    error: u.error}[u.state] || "";
+  up.querySelector("[data-go]").hidden = !(u.state === "available" || failed);
+  up.querySelector("[data-later]").hidden = !(u.state === "available" || failed);
+  up.querySelector("[data-go]").textContent = failed ? "Повторить" : "Обновить";
+  const p = up.querySelector("progress"); p.hidden = !updating;
+  p.value = u.state === "restarting" ? 100 : u.total ? 90 * u.done / u.total : 0;
+  up.querySelector("[data-later]").onclick = () => { hiddenVer = u.latest; up.hidden = true; };
+}
+up.querySelector("[data-go]").onclick = () => api("app_update_apply");
 async function watch() {
   if (document.hidden) return setTimeout(watch, 2000);
   try {
     const s = await apiGet("/api/status"); last = s;
+    if (build && s.build !== build) { sessionStorage.setItem("zx_updated", s.build); location.reload(); return; }
+    build = s.build; showUpdate(s.app_update);
     $("zxHelp").textContent = `Обучение · ${s.build} [Beta]`;
     const gf = s.settings && s.settings.game_filter; if (gf && document.activeElement !== $("zxGame")) $("zxGame").value = gf.mode || gf.status;
     $("zxAuto").textContent = "Автозапуск: " + (s.autostart ? "вкл" : "выкл");
@@ -81,7 +107,7 @@ async function watch() {
       if (!ACTIVE_JOB) { ACTIVE_JOB = {id: s.job.id, type: s.job.type, title: s.job.title, panels: jobPanels(s.job.type)}; pollJob(); }
     }
     bar.hidden = !s.job;
-  } catch (e) { bar.hidden = false; bar.textContent = "Нет связи с программой. Статусы устарели: запустите ZapretWeb.bat ещё раз."; }
+  } catch (e) { if (updating) { setTimeout(watch, 1000); return; } bar.hidden = false; bar.textContent = "Нет связи с программой. Статусы устарели: запустите ZapretWeb.bat ещё раз."; }
   setTimeout(watch, 1500);
 }
 $("zxAuto").onclick = async () => {
@@ -147,6 +173,11 @@ function help() {
   card.querySelector("[data-n]").onclick = next; card.querySelector("[data-x]").onclick = end;
   show();
 }
+$("zxCheck").onclick = async () => {
+  const u = await api("app_update_check"); hiddenVer = null; showUpdate(u);
+  if (u.state === "idle") toast("Новой версии нет, стоит " + build, "info");
+  if (u.state === "error" && !u.latest) toast(u.error, "err");
+};
 $("zxGame").onchange = e => api("set_option", {key: "game_filter", value: e.target.value}).then(r => toast(r.ok ? "Game Filter изменён" : "Не удалось изменить", r.ok ? "ok" : "err"));
 const full = window.refresh; window.refresh = (...a) => document.hidden ? Promise.resolve() : full(...a);
 $("zxHelp").onclick = help;
@@ -155,6 +186,9 @@ $("zxHelp").onclick = help;
   if (!sessionStorage.getItem("zx_intro")) { sessionStorage.setItem("zx_intro", "1"); await intro(); }
   if (!ok) await loader(ready);
   await watch();
+  const done = sessionStorage.getItem("zx_updated");
+  if (done) { sessionStorage.removeItem("zx_updated"); toast("Программа обновлена до " + done, "ok"); }
+  api("app_update_check").catch(() => {});
   if (!localStorage.getItem("zx_help3")) help();
 })();
 })();

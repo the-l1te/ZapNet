@@ -1,18 +1,19 @@
 {
- "version": "0.4.3",
+ "version": "0.5.0",
  "files": {
-  "ZapretWeb.bat": "8edd7b958017dfc16b25266f89d3b62b850948f8e4368b076806566c3a6fd4ae",
+  "ZapretWeb.bat": "37c4625c3d85cbd75e90386e45028f15cf5dba7bc95c2e9cfcd4b2f6188ee575",
   "app/README.md": "d061bda59da0480a11f2d9e1d689b6cc166cbdf502bcfa0fac99634c5167cd15",
-  "app/zapret_web.py": "4f1402795119ddecb57416bbfdcaa99f12d3298e025313a3f00e949b07a71d62",
-  "app/updater.py": "0b65ce794e5445554336215bcda3aaceed8380bc044efcd247513a106f2609f6",
-  "app/web/extra.js": "b11a543959537c8c36e34dc2aaba59febd3fb53b18e71a076f5d2caf381d66ad",
+  "app/zapret_web.py": "91df381236f3a33745e50c5d00b0f961a0aa6861da8303d1a6bf1d6f9432d6b8",
+  "app/updater.py": "b6f1f70917387d3b584fa95a1752bf4cf74a062f23611a1de7eea6af3aa1e99c",
+  "app/web/extra.js": "32284fb5423c7c678f2a229403640b4574ed2dc992c760e7da5528f7a7b68284",
   "app/web/last-ui.js": "f83b642079f135a6ab99689a11256af2b4dc6e7fc4b0425c0c32f1814d90b2b8",
-  "app/web/index.html": "34c8725572955b74cc2e27e0e129d8504e4ea324107d505f796cc4ebd1d673bb",
-  "app/web/last-ui.css": "486505cde89eb6e8813e106332688c2567b63ab80d7d397a01ca9af4089783f2",
-  "app/web/assets/app.ico": "cce08068c796fad3ad1bd15a634477928e35a396c2126a03eddd46bcdfd9cfe9",
+  "app/web/index.html": "b30d12f66192569ea29b589d9b7326e6dec09e86ada222182b5fbcf2183fab59",
+  "app/web/last-ui.css": "d34ed30af671cf9eb2ffc69822e71091a402bbdb46cb3ab126b6cec424292c40",
   "app/web/assets/arrow-user.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
   "app/web/assets/arrow.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
+  "app/web/assets/logo.png": "d747a069e9d6b7349df5d2460457451e8e1da3d8468fcc1436ba59e012675546",
   "app/web/assets/logo.svg": "09d5b9261a629a91672ff53b166578353e025faae6c333e5972ee00cb5f1f523",
+  "app/web/assets/logo.ico": "5705e1c7e5aefdea53228d49c0071fca060bf32b5a63ab0132d00e2e2122eb34",
   "app/web/assets/logo-black.svg": "60e1e516b2bf86109f6e36c1730cb340bed85f35a898e55da6f6995ab0630106"
  }
 }

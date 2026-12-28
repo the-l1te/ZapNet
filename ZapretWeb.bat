@@ -9,5 +9,5 @@ echo Первый запуск: устанавливаю Python, около ми
 powershell -NoProfile -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; $z=$env:TEMP+'\py.zip'; Invoke-WebRequest 'https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip' -OutFile $z; Expand-Archive $z $env:DIR -Force"
 if not exist "%DIR%\pythonw.exe" (echo Не удалось скачать Python. Проверьте интернет. & pause & exit /b 1)
 :run
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Zapret Web.lnk'); $s.TargetPath='%~f0'; $s.IconLocation='%~dp0app\web\assets\app.ico'; $s.WindowStyle=7; $s.Save()"
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Zapret Web.lnk'); $s.TargetPath='%~f0'; $s.IconLocation='%~dp0app\web\assets\logo.ico'; $s.WindowStyle=7; $s.Save()"
 start "" "%DIR%\pythonw.exe" "%~dp0app\zapret_web.py" %*

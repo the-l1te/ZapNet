@@ -1,5 +1,11 @@
 """python release.py 0.4.2  — обновляет manifest.json перед загрузкой на GitHub."""
-import json, os, sys, hashlib
+import json, os, re, sys, hashlib
+with open("app/zapret_web.py", "rb") as f:
+    code = f.read()
+code, n = re.subn(rb'(?m)^BUILD = "[^"]*"', b'BUILD = "%s"' % sys.argv[1].encode(), code)
+assert n == 1, "не нашёл строку BUILD"
+with open("app/zapret_web.py", "wb") as f:
+    f.write(code)
 files = {}
 for d, _, names in os.walk("."):
     for n in names:

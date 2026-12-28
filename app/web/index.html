@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAST STUDIO — Zapret Web</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='black'/%3E%3Cpath d='M252 16 L202 50 L339 131 L339 286 L349 291 L400 255 L399 100 Z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/assets/logo.png">
 <link rel="stylesheet" href="/last-ui.css">
 <style>
   /* адаптация UI-кита под zapret-web */
@@ -124,7 +124,7 @@
   <!-- ============ САЙДБАР ============ -->
   <aside class="ls-sidebar">
     <div class="ls-brand">
-      <div class="logo-mark logo-mark--sm" data-logo aria-hidden="true"></div>
+      <img class="logo-mark logo-mark--sm" src="/assets/logo.png" alt="">
       <div class="ls-brand__txt">
         <strong>LAST STUDIO<span> / ZAPNET</span></strong>
         <small>DPI BYPASS CONTROL</small>
@@ -279,6 +279,11 @@
 
       <!-- ===== ОБНОВЛЕНИЕ ===== -->
       <section class="tab-panel" id="panel-update">
+        <div class="zw-row"><h3 class="h3">Обновление программы</h3>
+          <button class="btn btn--outline btn--sm sp" id="zxCheck">Проверить</button></div>
+        <div class="zw-hint">Программа сама проверяет новую версию на GitHub. Ниже отдельно обновляется zapret.</div>
+        <div class="zw-sep"></div>
+
         <div class="eyebrow eyebrow--line">Компоненты</div>
         <h2 class="h2 zw-mt" style="margin-bottom:6px">Обновление</h2>
         <p class="lead" style="margin:0 0 16px">Автоматическая загрузка обновлённых компонентов из репозитория zapret Flowseal (или вашего гита).</p>
@@ -298,15 +303,15 @@
         <div class="zw-sep"></div>
         <div class="eyebrow eyebrow--line">Распаковка из гита</div>
         <h3 class="h3 zw-mt" style="margin-bottom:8px">Скачать и распаковать zapret</h3>
-        <div class="zw-hint">Приложение скачивает свежий zapret из гита и распаковывает его. Можно выбрать место: во внутренний каталог апплика (рядом с exe) или в любую папку.</div>
+        <div class="zw-hint">Программа скачивает свежий zapret и распаковывает его в свою папку или в ту, что вы укажете.</div>
         <div class="grid-2">
           <label class="field"><span>Место распаковки</span>
-            <select id="unpackTarget">
-              <option value="internal">Внутренний каталог апплика</option>
+            <select class="input" id="unpackTarget">
+              <option value="internal">Папка программы</option>
               <option value="custom">Своя папка…</option>
             </select></label>
           <label class="field" id="unpackPathWrap" style="display:none"><span>Путь к папке</span>
-            <input id="unpackPath" placeholder="например, C:\zapret"></label>
+            <input class="input" id="unpackPath" placeholder="например, C:\zapret"></label>
         </div>
         <div class="zw-row zw-mt">
           <button class="btn btn--primary" id="btnUnpack"><svg class="icon"><use href="#i-package"/></svg><span class="btn__in">Скачать и распаковать</span></button>
@@ -319,18 +324,18 @@
         <div class="eyebrow eyebrow--line">Источник обновлений</div>
         <h3 class="h3 zw-mt" style="margin-bottom:12px">Репозиторий</h3>
         <div class="grid-2">
-          <label class="field"><span>Владелец (GitHub)</span><input id="setOwner" value="Flowseal"></label>
-          <label class="field"><span>Репозиторий</span><input id="setRepo" value="zapret-discord-youtube"></label>
-          <label class="field"><span>Ветка</span><input id="setBranch" value="main"></label>
+          <label class="field"><span>Владелец (GitHub)</span><input class="input" id="setOwner" value="Flowseal"></label>
+          <label class="field"><span>Репозиторий</span><input class="input" id="setRepo" value="zapret-discord-youtube"></label>
+          <label class="field"><span>Ветка</span><input class="input" id="setBranch" value="main"></label>
           <label class="field"><span>Режим</span>
-            <select id="setMode">
+            <select class="input" id="setMode">
               <option value="branch">Ветка (main) — самый свежий код</option>
               <option value="release">Релиз — стабильная версия с проверкой SHA256</option>
             </select></label>
         </div>
         <div class="zw-row">
           <button class="btn btn--outline" id="btnSaveRepo"><svg class="icon"><use href="#i-check"/></svg><span class="btn__in">Сохранить источник</span></button>
-          <span class="small muted">Позже укажите свой репозиторий — автообновление будет брать компоненты оттуда.</span>
+          <span class="small muted">Отсюда берётся zapret, а не сама программа.</span>
         </div>
       </section>
 
@@ -340,10 +345,10 @@
         <h2 class="h2 zw-mt" style="margin-bottom:6px">Настройки</h2>
         <p class="lead" style="margin:0 0 18px">Путь, порт, PIN, автозапуск, автоисправление и проверка обновлений.</p>
         <div class="grid-2">
-          <label class="field"><span>Папка с zapret (где service.bat)</span><input id="setZapretPath" placeholder="автоопределение"></label>
-          <label class="field"><span>Порт веб-интерфейса</span><input id="setPort" type="number" min="1" max="65535"></label>
-          <label class="field"><span>PIN-код для входа (пусто — без кода)</span><input id="setPin" type="password" placeholder="необязательно"></label>
-          <label class="field"><span>Интервал проверки обновлений (часы)</span><input id="setInterval" type="number" min="1" max="168"></label>
+          <label class="field"><span>Папка с zapret (где service.bat)</span><input class="input" id="setZapretPath" placeholder="автоопределение"></label>
+          <label class="field"><span>Порт веб-интерфейса</span><input class="input" id="setPort" type="number" min="1" max="65535"></label>
+          <label class="field"><span>PIN-код для входа (пусто — без кода)</span><input class="input" id="setPin" type="password" placeholder="необязательно"></label>
+          <label class="field"><span>Интервал проверки обновлений (часы)</span><input class="input" id="setInterval" type="number" min="1" max="168"></label>
         </div>
         <div class="checkline"><div>Автозапуск службы при старте
           <div class="small muted">если служба установлена, но остановлена</div></div>
@@ -370,7 +375,7 @@
         <div class="zw-card" style="margin-bottom:14px">
           <h3 class="h3" style="margin-bottom:10px">Быстрый старт</h3>
           <ol style="padding-left:20px;line-height:1.8;margin:0">
-            <li>Запустите <code>zapret-web.exe</code>. При первом запуске нажмите «Да» в окне контроля учётных записей (нужны права администратора).</li>
+            <li>Запустите <code>ZapretWeb.bat</code>. При первом запуске нажмите «Да» в окне контроля учётных записей (нужны права администратора).</li>
             <li>Откроется браузер с этим интерфейсом. Подождите интро.</li>
             <li>Нажмите <b>«Быстрый тест»</b> — проверится интернет.</li>
             <li>Нажмите <b>«Подобрать автоматически»</b> — приложение найдёт рабочую стратегию и установит её в автозапуск.</li>
@@ -415,7 +420,7 @@
   <div class="modal" style="width:340px">
     <h2 class="h3" style="margin-top:0">Вход</h2>
     <p class="small muted">Введите PIN-код, установленный в настройках</p>
-    <label class="field"><input type="password" id="loginPin" placeholder="PIN-код"></label>
+    <label class="field"><input type="password" class="input" id="loginPin" placeholder="PIN-код"></label>
     <button class="btn btn--primary btn--block" id="btnLogin"><span class="btn__in">Войти</span></button>
     <p class="small err" id="loginErr" style="display:none;color:#fff">Неверный PIN-код</p>
   </div>
@@ -750,7 +755,7 @@ $("btnUnpack").onclick = async () => {
   const target = $("unpackTarget").value;
   const custom_path = $("unpackPath").value.trim();
   if (target === "custom" && !custom_path) { toast("Укажите путь к папке", "err"); return; }
-  if (!confirm("Скачать zapret из гита и распаковать?\n" + (target === "internal" ? "Внутренний каталог апплика." : "В: " + custom_path))) return;
+  if (!confirm("Скачать zapret из гита и распаковать?\n" + (target === "internal" ? "В папку программы." : "В: " + custom_path))) return;
   $("unpackProgress").style.display = "block"; $("unpackLog").style.display = "block"; $("unpackLog").textContent = "";
   $("unpackStatus").textContent = "Скачивание…";
   await runJob("unpack_zapret", {target: target, custom_path: custom_path}, "Распаковка zapret", false);
