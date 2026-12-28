@@ -1,7 +1,7 @@
 """Компонентное обновление: качаются только изменённые файлы из manifest.json."""
 import hashlib, json, os, shutil, tempfile, time, urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+app_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def read(path, default):
@@ -13,8 +13,8 @@ def read(path, default):
 
 
 def safe(rel):
-    p = os.path.normpath(os.path.join(ROOT, rel))
-    if not p.startswith(ROOT + os.sep):
+    p = os.path.normpath(os.path.join(app_root, rel))
+    if not p.startswith(app_root + os.sep):
         raise ValueError("плохой путь: " + rel)
     return p
 
@@ -38,12 +38,12 @@ def version(v):
 
 
 def current():
-    return read(os.path.join(ROOT, "manifest.json"), {}).get("version", "0")
+    return read(os.path.join(app_root, "manifest.json"), {}).get("version", "0")
 
 
 def check():
     """Номер новой версии на GitHub или None. Ошибки сети пробрасываются."""
-    base = read(os.path.join(ROOT, "app", "update.json"), {}).get("base", "")
+    base = read(os.path.join(app_root, "app", "update.json"), {}).get("base", "")
     if not base:
         return None
     latest = json.loads(fetch(base, "manifest.json").decode("utf-8")).get("version", "0")
@@ -52,10 +52,10 @@ def check():
 
 def update(log=print, progress=lambda done, total, name: None):
     """True, если файлы обновились и программу надо перезапустить."""
-    base = read(os.path.join(ROOT, "app", "update.json"), {}).get("base", "")
+    base = read(os.path.join(app_root, "app", "update.json"), {}).get("base", "")
     if not base:
         return False
-    local_path = os.path.join(ROOT, "manifest.json")
+    local_path = os.path.join(app_root, "manifest.json")
     local = read(local_path, {"files": {}})
     get = lambda rel: fetch(base, rel)
     try:

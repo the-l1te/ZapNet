@@ -1,19 +1,24 @@
 {
- "version": "0.5.0",
+ "version": "0.6.0",
  "files": {
   "ZapretWeb.bat": "37c4625c3d85cbd75e90386e45028f15cf5dba7bc95c2e9cfcd4b2f6188ee575",
   "app/README.md": "d061bda59da0480a11f2d9e1d689b6cc166cbdf502bcfa0fac99634c5167cd15",
-  "app/zapret_web.py": "91df381236f3a33745e50c5d00b0f961a0aa6861da8303d1a6bf1d6f9432d6b8",
-  "app/updater.py": "b6f1f70917387d3b584fa95a1752bf4cf74a062f23611a1de7eea6af3aa1e99c",
-  "app/web/extra.js": "32284fb5423c7c678f2a229403640b4574ed2dc992c760e7da5528f7a7b68284",
-  "app/web/last-ui.js": "f83b642079f135a6ab99689a11256af2b4dc6e7fc4b0425c0c32f1814d90b2b8",
-  "app/web/index.html": "b30d12f66192569ea29b589d9b7326e6dec09e86ada222182b5fbcf2183fab59",
-  "app/web/last-ui.css": "d34ed30af671cf9eb2ffc69822e71091a402bbdb46cb3ab126b6cec424292c40",
+  "app/zapret_web.py": "355851a2f8517014cc31e9e52e6a36937e0e10686606e16d978226368e4177ce",
+  "app/updater.py": "42214f98a66f5b140ac020b0a39efdcdcfaa521006987a5efa27923352b552a3",
+  "app/web/app.css": "64742ca43d49f19fa52c75d751b173a9687a71819aeafceb84fbf395babadee2",
+  "app/web/extra.js": "451c21e1da1ef69aa4b7e5d46b39a2d4d627a7d92ec9a9dbc6079ee37eaf63be",
+  "app/web/last-ui.js": "180dec7cdf927be18db3327ad4201a1bf6716d665612a5d29e8f6bf478da3c04",
+  "app/web/index.html": "8f993169c3ea27857906969af2a85bf22de346106894d4c8e1ca68390d013cb9",
+  "app/web/last-ui.css": "9c1f8a2a8b0b13fe79113ee4e8d0146e5b642690902c288fcd3b8708e625b51a",
+  "app/web/extra.css": "49e37024f39be8f5412a89134b790786b4151f9003837a39bfab982441ccf04a",
+  "app/web/assets/icons.svg": "d8458012735bbd65083466cb1bf4296065505e282597375db534e07ad72ba0bf",
   "app/web/assets/arrow-user.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
+  "app/web/assets/chevron.svg": "2a3ba5e5e53064a9c387b0d85ca5ce44a4381f1862d61de4b999fa63ccd9a87c",
   "app/web/assets/arrow.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
   "app/web/assets/logo.png": "d747a069e9d6b7349df5d2460457451e8e1da3d8468fcc1436ba59e012675546",
   "app/web/assets/logo.svg": "09d5b9261a629a91672ff53b166578353e025faae6c333e5972ee00cb5f1f523",
   "app/web/assets/logo.ico": "5705e1c7e5aefdea53228d49c0071fca060bf32b5a63ab0132d00e2e2122eb34",
-  "app/web/assets/logo-black.svg": "60e1e516b2bf86109f6e36c1730cb340bed85f35a898e55da6f6995ab0630106"
+  "app/web/assets/logo-black.svg": "60e1e516b2bf86109f6e36c1730cb340bed85f35a898e55da6f6995ab0630106",
+  "app/web/assets/changelog.md": "1cc2680417bd6dfb6c824ff5ed115faa5a43f6095a98e716be47f223347b9370"
  }
 }

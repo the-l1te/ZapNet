@@ -1,15 +1,8 @@
-/* ============================================================
-   LAST STUDIO — UI KIT  (last-ui.css)
-   Тёмная чёрно-белая тема. Montserrat: заголовки — Black (900)
-   + курсив/наклон там, где уместно. Никаких эмодзи — только SVG.
-   Подключение: файл last-ui.css подключается из head страницы.
-   Все цвета/шрифты меняются ТОЛЬКО через переменные в :root.
-   ============================================================ */
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&family=JetBrains+Mono:wght@400;700&display=swap');
 
 :root{
   /* --- цвета (строго чёрный / белый / серый) --- */
-  --ls-bg:#080809;            /* фон страницы (Lua: 12,12,14) */
+  --ls-bg:#080809;
   --ls-bg-2:#0c0c0e;          /* сайдбар / вторые панели */
   --ls-panel:#121214;         /* карточки */
   --ls-panel-2:#17171a;       /* карточки внутри, меню */
@@ -19,7 +12,7 @@
   --ls-line-3:rgba(255,255,255,.5);
   --ls-text:#ffffff;
   --ls-text-2:#d7d7dc;        /* вторичный текст */
-  --ls-muted:#9c9ca4;         /* приглушённый (Lua: 150,150,155) */
+  --ls-muted:#9c9ca4;
   --ls-dim:#6d6d75;           /* самый тихий */
   --ls-black:#000000;
   /* --- шрифты --- */
@@ -33,7 +26,7 @@
   --ls-radius-sm:7px;
   --ls-sidebar-w:268px;
   --ls-topbar-h:74px;
-  --ls-ease:cubic-bezier(.16,1,.3,1);          /* Quint / Out  (Lua TweenInfo) */
+  --ls-ease:cubic-bezier(.16,1,.3,1);
   --ls-ease-io:cubic-bezier(.83,0,.17,1);      /* Quint / InOut */
   --ls-shadow:0 24px 60px rgba(0,0,0,.55);
 }
@@ -90,12 +83,12 @@ strong,b{font-weight:800}
 .skew-box{display:inline-block;transform:skewX(var(--ls-skew))}
 .skew-box>*{display:inline-flex;align-items:center;gap:9px;transform:skewX(calc(var(--ls-skew) * -1))}
 
-/* ---------------- ИКОНКИ (только SVG, без эмодзи) ---------------- */
+/* иконки (только svg, без эмодзи) */
 .icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .icon--sm{width:16px;height:16px}.icon--lg{width:26px;height:26px}.icon--xl{width:34px;height:34px}
 .icon--fill{fill:currentColor;stroke:none}
 
-/* ---------------- КНОПКИ ---------------- */
+/* кнопки */
 .btn{
   --btn-bg:#fff;--btn-text:#000;--btn-border:transparent;
   position:relative;isolation:isolate;
@@ -159,11 +152,11 @@ strong,b{font-weight:800}
 .logo-mark__arrow{position:absolute;inset:0;will-change:transform,opacity}
 .logo-mark__arrow svg{width:100%;height:100%;display:block;overflow:visible}
 .logo-mark--sm{--s:34px}.logo-mark--md{--s:64px}.logo-mark--lg{--s:170px}
-.logo-mark--spin{animation:ls-spin 9s linear infinite}          /* 40°/сек, как в Lua */
+.logo-mark--spin{animation:ls-spin 9s linear infinite}
 .logo-mark--spin-fast{animation:ls-spin 1.4s linear infinite}
 @keyframes ls-spin{to{transform:rotate(360deg)}}
 
-/* ---------------- ЛОАДЕР (петля из Lua: волна по стрелкам) ---------------- */
+/* лоадер (петля из lua: волна по стрелкам) */
 .ls-loader-overlay{
   position:fixed;inset:0;z-index:400;display:grid;place-items:center;
   background:#08080a;color:#fff;
@@ -177,7 +170,7 @@ strong,b{font-weight:800}
 .loader-demo{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:10px 0 2px}
 .loader-demo__txt{font:700 13px var(--ls-font);color:var(--ls-muted);letter-spacing:.05em;text-transform:uppercase}
 
-/* ---------------- ИНТРО ЛОГОТИПА (как Lua STUDIO INTRO) ---------------- */
+/* интро логотипа (как lua studio intro) */
 .ls-intro{
   position:fixed;inset:0;z-index:1000;background:#08080a;color:#fff;
   display:grid;place-items:center;overflow:hidden;
@@ -206,7 +199,7 @@ strong,b{font-weight:800}
   font:700 11px var(--ls-mono);letter-spacing:.14em;color:var(--ls-dim);text-transform:uppercase;
 }
 
-/* ---------------- РАСКЛАДКА ДАШБОРДА ---------------- */
+/* раскладка дашборда */
 .ls-app{display:flex;min-height:100dvh;position:relative}
 .ls-sidebar{
   width:var(--ls-sidebar-w);flex:none;position:sticky;top:0;height:100dvh;z-index:70;
@@ -276,7 +269,7 @@ strong,b{font-weight:800}
 }
 .ls-mainwrap,.ls-sidebar{position:relative;z-index:1}
 
-/* ---------------- СЕТКИ / КАРТОЧКИ ---------------- */
+/* сетки / карточки */
 .stack{display:flex;flex-direction:column;gap:14px}
 .grid-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -328,7 +321,7 @@ strong,b{font-weight:800}
 /* график (SVG внутри .chart) */
 .chart{width:100%;height:auto;display:block}
 
-/* ---------------- ТАБЫ ---------------- */
+/* табы */
 /* 1) классические с бегущим индикатором */
 .tabbar{position:relative;display:flex;gap:6px 28px;border-bottom:1px solid var(--ls-line);overflow-x:auto;scrollbar-width:none}
 .tabbar::-webkit-scrollbar{display:none}
@@ -368,7 +361,7 @@ strong,b{font-weight:800}
 .toggle-btn:hover{color:#fff;border-color:var(--ls-line-2)}
 .toggle-btn[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff}
 
-/* ---------------- ПРОГРЕСС-БАРЫ (все варианты) ---------------- */
+/* прогресс-бары (все варианты) */
 .progress{
   --p:50%;
   position:relative;height:10px;background:var(--ls-panel-3);border-radius:3px;
@@ -395,7 +388,7 @@ strong,b{font-weight:800}
 .progress-row__head b{font:italic 800 13px var(--ls-font);text-transform:uppercase;letter-spacing:.05em}
 .progress-row__val{font:700 12.5px var(--ls-mono);color:var(--ls-muted)}
 
-/* ---------------- СЛАЙДЕР (range) ---------------- */
+/* слайдер (range) */
 .range{--val:50%;-webkit-appearance:none;appearance:none;width:100%;height:26px;background:transparent;cursor:pointer;margin:0}
 .range::-webkit-slider-runnable-track{
   height:7px;transform:skewX(-12deg);border-radius:2px;
@@ -411,7 +404,7 @@ strong,b{font-weight:800}
 .range::-moz-range-thumb{width:15px;height:26px;border:0;border-radius:0;background:#fff;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
 .range:disabled{opacity:.35;pointer-events:none}
 
-/* ---------------- ФОРМЫ ---------------- */
+/* формы */
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0}
 .field--full{grid-column:1/-1}
@@ -432,7 +425,7 @@ strong,b{font-weight:800}
 textarea.input{min-height:112px;padding:13px 14px;resize:vertical;line-height:1.55}
 select.input{
   appearance:none;-webkit-appearance:none;padding-right:42px;cursor:pointer;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9l8 8 8-8'/%3E%3C/svg%3E");
+  background-image:url("/assets/chevron.svg");
   background-repeat:no-repeat;background-position:right 14px center;
 }
 .input--sm{min-height:38px;font-size:13px;width:auto}
@@ -515,7 +508,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .file-item b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .file-item .icon-btn{position:static;transform:none;width:32px;height:32px}
 
-/* ---------------- ТАБЛИЦА ---------------- */
+/* таблица */
 .table-wrap{overflow-x:auto;margin:0 -22px -6px;padding:0 22px}
 .table{width:100%;min-width:620px;border-collapse:collapse}
 .table th{
@@ -529,7 +522,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .table__prog{width:130px}
 .table__prog .progress{height:7px}
 
-/* ---------------- БЕЙДЖИ / ЧИПЫ / АВАТАРЫ ---------------- */
+/* бейджи / чипы / аватары */
 .badge{
   display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:5px;
   background:#fff;color:#000;font:italic 800 11px var(--ls-font);letter-spacing:.06em;text-transform:uppercase;
@@ -564,7 +557,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .avatar-stack .avatar{box-shadow:0 0 0 2px var(--ls-panel)}
 .avatar-stack .avatar+.avatar{margin-left:-9px}
 
-/* ---------------- АЛЕРТЫ ---------------- */
+/* алерты */
 .alert{
   position:relative;display:flex;gap:12px;padding:15px 16px 15px 30px;
   background:var(--ls-panel-2);border:1px solid var(--ls-line);border-radius:10px;
@@ -576,7 +569,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .alert__title{font:italic 800 13.5px var(--ls-font);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 .alert__txt{font-size:13.5px;color:var(--ls-muted);line-height:1.55}
 
-/* ---------------- МЕНЮ / ДРОПДАУН ---------------- */
+/* меню / дропдаун */
 .dropdown{position:relative;display:inline-block}
 .menu{
   position:absolute;top:calc(100% + 8px);left:0;z-index:90;min-width:228px;padding:6px;
@@ -596,7 +589,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .menu__sep{height:1px;background:var(--ls-line);margin:6px 4px}
 .menu__label{padding:8px 12px 4px;font:800 10px var(--ls-font);letter-spacing:.22em;text-transform:uppercase;color:var(--ls-dim)}
 
-/* ---------------- ТУЛТИП ---------------- */
+/* тултип */
 [data-tip]{position:relative}
 [data-tip].icon-btn{position:absolute}
 [data-tip]::after{
@@ -607,7 +600,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 }
 [data-tip]:hover::after,[data-tip]:focus-visible::after{opacity:1;transform:translate(-50%,0) skewX(-8deg)}
 
-/* ---------------- ПАГИНАЦИЯ ---------------- */
+/* пагинация */
 .pager{display:inline-flex;gap:6px;flex-wrap:wrap}
 .pager__btn{
   min-width:41px;height:41px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:4px;
@@ -618,7 +611,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .pager__btn.is-active{background:#fff;color:#000;border-color:#fff;transform:skewX(-8deg)}
 .pager__btn:disabled{opacity:.35;pointer-events:none}
 
-/* ---------------- МОДАЛКА / ДРОВЕР ---------------- */
+/* модалка / дровер */
 .modal-backdrop{
   position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;
   background:rgba(0,0,0,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -641,7 +634,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 }
 .modal-backdrop--drawer.is-open .modal--drawer{transform:none;opacity:1}
 
-/* ---------------- ТОСТЫ ---------------- */
+/* тосты */
 .toast-wrap{position:fixed;right:20px;bottom:20px;z-index:300;display:flex;flex-direction:column;gap:10px;width:min(370px,calc(100vw - 40px))}
 .toast{
   display:flex;align-items:flex-start;gap:12px;padding:15px 16px;
@@ -658,7 +651,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .toast__title{font:italic 900 13px var(--ls-font);text-transform:uppercase;letter-spacing:.05em}
 .toast__txt{font-size:13px;color:inherit;opacity:.72;line-height:1.5;margin-top:1px}
 
-/* ---------------- СКЕЛЕТОНЫ И ПУСТОЕ СОСТОЯНИЕ ---------------- */
+/* скелетоны и пустое состояние */
 .skel{position:relative;overflow:hidden;background:var(--ls-panel-3);border-radius:6px;transform:skewX(-8deg)}
 .skel::after{
   content:"";position:absolute;inset:0;
@@ -672,7 +665,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .empty .logo-mark{opacity:.28;margin-bottom:10px}
 .empty p{color:var(--ls-muted);font-size:14px;max-width:420px;margin:0 0 10px}
 
-/* ---------------- ПОДВАЛ ---------------- */
+/* подвал */
 .ls-foot{
   display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;
   margin-top:34px;padding:20px 2px 30px;border-top:1px solid var(--ls-line);
@@ -681,7 +674,7 @@ select.input option{background:var(--ls-panel-2);color:#fff}
 .ls-foot b{color:var(--ls-muted)}
 .ls-foot .h-display, .ls-foot .slash{color:#fff;font:italic 900 12px var(--ls-font);letter-spacing:.14em}
 
-/* ---------------- АДАПТИВ ---------------- */
+/* адаптив */
 @media (max-width:1100px){
   .grid-stats{grid-template-columns:repeat(2,1fr)}
   .grid-32,.grid-23{grid-template-columns:1fr}

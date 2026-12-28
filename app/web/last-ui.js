@@ -1,60 +1,41 @@
-/* ============================================================
-   LAST STUDIO — UI KIT  (last-ui.js)
-   Интро логотипа и лоадер повторяют Lua-скрипты для Roblox:
-   ИНТРО  — стрелки схлопываются из scale 2.5, поворот на
-            720/ARROW_COUNT, логотип уезжает вверх, буквы
-            «LAST STUDIO» стягиваются, линия, PRESENTS, пауза.
-   ЛОАДЕР — петля: логотип крутится 40°/сек, по стрелкам
-            бежит волна (sin), точка за точкой «Loading...».
-   Подключение: подключи этот файл перед закрывающим body-тегом.
-   Использование:
-     LS.playIntro();                                   // интро
-     await LS.showLoader({status:'Скачивание…', ms:2800});
-     LS.toast('Готово','Файл загружен','check');
-     LS.buildLogos();                                 // все [data-logo]
-   ============================================================ */
 (function (global) {
   'use strict';
 
-  /* ===== КОНФИГ (аналог переменных сверху Lua-скриптов) ===== */
-  var CONFIG = {
+    var options = {
     arrowCount: 6,          // ARROW_COUNT — сколько стрелок в круге
     introTitle: 'LAST STUDIO',
     introSubtitle: 'PRESENTS',
     introHold: 1800,        // HOLD_TIME — пауза финального кадра, мс
-    loaderSpeed: 40,        // градусов/сек (Lua: t * 40)
+    loaderSpeed: 40,
     loaderMinTime: 1200,    // MIN_TIME — минимум показа лоадера, мс
     autoIntro: false,        // играть интро при загрузке страницы
     autoLogos: true         // собирать логотипы [data-logo] при загрузке
   };
-  global.LS_CONFIG = CONFIG;
+  global.LS_CONFIG = options;
 
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
-  var STEP = (2 * Math.PI) / CONFIG.arrowCount;
-  var BASE_ROT = [];
-  for (var i = 0; i < CONFIG.arrowCount; i++) BASE_ROT.push(i * 360 / CONFIG.arrowCount);
+  var arrowStep = (2 * Math.PI) / options.arrowCount;
+  var baseAngle = [];
+  for (var i = 0; i < options.arrowCount; i++) baseAngle.push(i * 360 / options.arrowCount);
 
   function lockScroll(on) {
     document.documentElement.classList.toggle('ls-locked', !!on);
     document.body.classList.toggle('ls-locked', !!on);
   }
 
-  /* ==========================================================
-     ЛОГОТИП: 6 повёрнутых копий одной стрелки (#ls-arrow)
-     ========================================================== */
-  function arrowHTML() {
-    return '<span class="logo-mark__arrow"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#ls-arrow"></use></svg></span>';
+    function arrowHTML() {
+    return '<span class="logo-mark__arrow"><img src="/assets/arrow.png" alt="" width="100%"></span>';
   }
   function buildLogo(el, opts) {
     if (!el || el.dataset.built) return el;
     opts = opts || {};
     el.innerHTML = '';
     var spans = [];
-    for (var a = 0; a < CONFIG.arrowCount; a++) {
+    for (var a = 0; a < options.arrowCount; a++) {
       el.insertAdjacentHTML('beforeend', arrowHTML());
       var sp = el.children[a];
-      sp.style.transform = 'rotate(' + BASE_ROT[a] + 'deg)';
+      sp.style.transform = 'rotate(' + baseAngle[a] + 'deg)';
       spans.push(sp);
     }
     el.dataset.built = '1';
@@ -88,12 +69,12 @@
       waveEntries.forEach(function (en) {
         if (!en.el.isConnected) { waveEntries.delete(en); return; }
         var local = Math.max(0, (now - en.start) / 1000);
-        en.el.style.transform = 'rotate(' + ((local * CONFIG.loaderSpeed) % 360) + 'deg)';
+        en.el.style.transform = 'rotate(' + ((local * options.loaderSpeed) % 360) + 'deg)';
         for (var k = 0; k < en.spans.length; k++) {
-          var phase = (Math.sin(local * 4 - k * STEP) + 1) / 2;
+          var phase = (Math.sin(local * 4 - k * arrowStep) + 1) / 2;
           var sp = en.spans[k];
           sp.style.opacity = (0.2 + 0.8 * phase).toFixed(3);
-          sp.style.transform = 'rotate(' + (BASE_ROT[k] + (phase - 0.5) * 10) +
+          sp.style.transform = 'rotate(' + (baseAngle[k] + (phase - 0.5) * 10) +
             'deg) scale(' + (0.94 + 0.08 * phase).toFixed(3) + ')';
         }
         if (en.statusEl && !en.progress) {
@@ -107,12 +88,7 @@
     rafId = window.requestAnimationFrame(frame);
   }
 
-  /* ==========================================================
-     ЛОАДЕР-ОВЕРЛЕЙ (полный экран: «подождать / скачивается»)
-     LS.showLoader({title, status, ms, progress:true})
-       -> Promise<boolean> (false = отменил пользователь)
-     ========================================================== */
-  var loaderState = null;
+    var loaderState = null;
   function ensureLoader() {
     var ov = $('#ls-loader');
     if (ov) return ov;
@@ -192,29 +168,23 @@
           statusEl.textContent = baseText + ' ' + p.toFixed(0) + '%';
           if (p >= 100) {
             clearInterval(iv);
-            var wait = Math.max(0, CONFIG.loaderMinTime - (performance.now() - startedAt));
+            var wait = Math.max(0, options.loaderMinTime - (performance.now() - startedAt));
             timers.push(setTimeout(function () { finish(true); }, wait / 3));
           }
         }, 70);
         timers.push(iv);
       } else {
         var ms = typeof opts.ms === 'number' ? opts.ms : 2400;
-        timers.push(setTimeout(function () { finish(true); }, Math.max(CONFIG.loaderMinTime, ms)));
+        timers.push(setTimeout(function () { finish(true); }, Math.max(options.loaderMinTime, ms)));
       }
     });
   }
   function hideLoader() { if (loaderState) loaderState.cancel(); }
 
-  /* ==========================================================
-     ИНТРО (повтор Lua STUDIO INTRO по шагам)
-     1 фон → 2 стрелки схлопываются (stagger 0.12) →
-     3 поворот 720/6 → 4 логотип вверх → 5 буквы + стяжка
-     интервала → 6 линия и подпись → 7 пауза → 8 выход
-     ========================================================== */
-  var introRun = 0;
-  var QUINT_OUT = 'cubic-bezier(.16,1,.3,1)';
-  var QUINT_IO = 'cubic-bezier(.83,0,.17,1)';
-  var QUAD_OUT = 'cubic-bezier(.25,.46,.45,.94)';
+    var introRun = 0;
+  var easeOut = 'cubic-bezier(.16,1,.3,1)';
+  var easeInOut = 'cubic-bezier(.83,0,.17,1)';
+  var easeSoft = 'cubic-bezier(.25,.46,.45,.94)';
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function playIntro(opts) {
@@ -236,9 +206,9 @@
     ov.innerHTML =
       '<div class="intro__stage">' +
         '<div class="intro__logo-wrap"><div class="intro__logo-spin" data-intro-logo></div></div>' +
-        '<div class="intro__title" data-intro-title aria-label="' + CONFIG.introTitle + '"></div>' +
+        '<div class="intro__title" data-intro-title aria-label="' + options.introTitle + '"></div>' +
         '<div class="intro__line" data-intro-line></div>' +
-        '<div class="intro__sub" data-intro-sub>' + CONFIG.introSubtitle + '</div>' +
+        '<div class="intro__sub" data-intro-sub>' + options.introSubtitle + '</div>' +
       '</div>' +
       '<div class="intro__hint">LAST STUDIO — LOADING</div>' +
       '<button type="button" class="btn btn--secondary btn--sm intro__skip" data-intro-skip>Пропустить</button>';
@@ -249,17 +219,17 @@
     var arrows = [];
     logoSpin.classList.add('logo-mark');
     logoSpin.style.setProperty('--s', '100%');
-    for (var a = 0; a < CONFIG.arrowCount; a++) {
+    for (var a = 0; a < options.arrowCount; a++) {
       logoSpin.insertAdjacentHTML('beforeend', arrowHTML());
       var sp = logoSpin.children[a];
       sp.style.opacity = '0';
-      sp.style.transform = 'rotate(' + (BASE_ROT[a] + 90) + 'deg) scale(2.5)';
+      sp.style.transform = 'rotate(' + (baseAngle[a] + 90) + 'deg) scale(2.5)';
       arrows.push(sp);
     }
     // буквы по одной (пробел — распорка)
     var titleEl = $('[data-intro-title]', ov);
     var letters = [];
-    CONFIG.introTitle.split('').forEach(function (ch) {
+    options.introTitle.split('').forEach(function (ch) {
       var s = document.createElement('span');
       s.className = 'lt' + (ch === ' ' ? ' lt--sp' : '');
       s.textContent = ch === ' ' ? '' : ch;
@@ -291,47 +261,47 @@
       // 1. фон уже тёмный; стрелки «схлопываются» по очереди
       arrows.forEach(function (sp, idx) {
         sp.animate([
-          { opacity: 0, transform: 'rotate(' + (BASE_ROT[idx] + 90) + 'deg) scale(2.5)' },
-          { opacity: 1, transform: 'rotate(' + BASE_ROT[idx] + 'deg) scale(1)' }
-        ], { duration: 1000, delay: idx * 120, easing: QUINT_OUT, fill: 'both' });
+          { opacity: 0, transform: 'rotate(' + (baseAngle[idx] + 90) + 'deg) scale(2.5)' },
+          { opacity: 1, transform: 'rotate(' + baseAngle[idx] + 'deg) scale(1)' }
+        ], { duration: 1000, delay: idx * 120, easing: easeOut, fill: 'both' });
       });
-      await sleep(120 * (CONFIG.arrowCount - 1) + 1000 + 100); if (!alive()) return;
+      await sleep(120 * (options.arrowCount - 1) + 1000 + 100); if (!alive()) return;
       // 2. поворот на 720/ARROW_COUNT (бесшовно из-за симметрии)
       logoSpin.animate(
-        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (720 / CONFIG.arrowCount) + 'deg)' }],
-        { duration: 1200, easing: QUINT_IO, fill: 'both' }
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (720 / options.arrowCount) + 'deg)' }],
+        { duration: 1200, easing: easeInOut, fill: 'both' }
       );
       await sleep(1150); if (!alive()) return;
       // 3. логотип уезжает вверх
       logoWrap.animate(
         [{ transform: 'translateY(66px)' }, { transform: 'translateY(0px)' }],
-        { duration: 900, easing: QUINT_OUT, fill: 'forwards' }
+        { duration: 900, easing: easeOut, fill: 'forwards' }
       );
       await sleep(420); if (!alive()) return;
       // 4. буквы + стяжка letter-spacing 0.6em -> 0.08em
       titleEl.animate(
         [{ letterSpacing: '0.6em' }, { letterSpacing: '0.08em' }],
-        { duration: 1200, easing: QUINT_OUT, fill: 'both' }
+        { duration: 1200, easing: easeOut, fill: 'both' }
       );
       letters.forEach(function (lt, idx) {
         lt.animate([
           { opacity: 0, transform: 'translateY(12px)' },
           { opacity: 1, transform: 'translateY(0)' }
-        ], { duration: 500, delay: idx * 70, easing: QUAD_OUT, fill: 'both' });
+        ], { duration: 500, delay: idx * 70, easing: easeSoft, fill: 'both' });
       });
       await sleep(650); if (!alive()) return;
       // 5. линия + подпись
       lineEl.animate(
         [{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: .85 }],
-        { duration: 600, easing: QUINT_OUT, fill: 'forwards' }
+        { duration: 600, easing: easeOut, fill: 'forwards' }
       );
       await sleep(300); if (!alive()) return;
-      if (CONFIG.introSubtitle) {
-        subEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: QUAD_OUT, fill: 'forwards' });
+      if (options.introSubtitle) {
+        subEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: easeSoft, fill: 'forwards' });
       }
-      await sleep(CONFIG.introHold); if (!alive()) return;
+      await sleep(options.introHold); if (!alive()) return;
       // 6. исчезновение всё сразу
-      var fadeOpts = { duration: 700, easing: QUAD_OUT, fill: 'forwards' };
+      var fadeOpts = { duration: 700, easing: easeSoft, fill: 'forwards' };
       arrows.forEach(function (sp) { sp.animate([{ opacity: 1 }, { opacity: 0 }], fadeOpts); });
       letters.forEach(function (lt) { lt.animate([{ opacity: 1 }, { opacity: 0 }], fadeOpts); });
       [lineEl, subEl].forEach(function (el) { el.animate([{ opacity: el === lineEl ? .85 : 1 }, { opacity: 0 }], fadeOpts); });
@@ -341,10 +311,7 @@
     return timeline;
   }
 
-  /* ==========================================================
-     ТОСТЫ
-     ========================================================== */
-  var ICONS = { check: '#i-check', info: '#i-info', download: '#i-download', bell: '#i-bell', x: '#i-x', bolt: '#i-bolt' };
+    var iconMap = { check: '/assets/icons.svg#i-check', info: '/assets/icons.svg#i-info', download: '/assets/icons.svg#i-download', bell: '/assets/icons.svg#i-bell', x: '/assets/icons.svg#i-x', bolt: '/assets/icons.svg#i-bolt' };
   function toast(title, text, iconName, dark) {
     var wrap = $('.toast-wrap');
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
@@ -352,7 +319,7 @@
     t.className = 'toast' + (dark ? ' toast--dark' : '');
     t.setAttribute('role', 'status');
     t.innerHTML =
-      '<span class="toast__icon"><svg class="icon"><use href="' + (ICONS[iconName] || ICONS.check) + '"></use></svg></span>' +
+      '<span class="toast__icon"><svg class="icon"><use href="' + (iconMap[String(iconName).replace('i-', '')] || iconMap.check) + '"></use></svg></span>' +
       '<span><span class="toast__title">' + title + '</span>' +
       (text ? '<div class="toast__txt">' + text + '</div>' : '') + '</span>';
     wrap.appendChild(t);
@@ -364,10 +331,7 @@
     return t;
   }
 
-  /* ==========================================================
-     БАЗОВАЯ ИНИЦИАЛИЗАЦИЯ (табы, сегменты, модалки и т.д.)
-     ========================================================== */
-  function initTabs() {
+    function initTabs() {
     var tabbar = $('.tabbar[data-tabbar]');
     if (!tabbar) return;
     var indicator = $('.tabbar__indicator', tabbar);
@@ -518,7 +482,7 @@
   }
 
   var api = {
-    config: CONFIG,
+    config: options,
     buildLogo: buildLogo,
     buildLogos: buildLogos,
     playIntro: playIntro,
@@ -529,7 +493,7 @@
     init: function () {
       buildLogos(document);
       initTabs(); initSegmented(); initRange(); initModals(); initDropdowns(); initSidebar();
-      if (CONFIG.autoIntro) {
+      if (options.autoIntro) {
         playIntro({ onDone: function () { initCounters(); } });
       } else { initCounters(); }
     }
@@ -537,8 +501,8 @@
   global.LS = api;
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { if (CONFIG.autoIntro || CONFIG.autoLogos) api.init(); });
-  } else if (CONFIG.autoIntro || CONFIG.autoLogos) {
+    document.addEventListener('DOMContentLoaded', function () { if (options.autoIntro || options.autoLogos) api.init(); });
+  } else if (options.autoIntro || options.autoLogos) {
     api.init();
   }
 })(window);

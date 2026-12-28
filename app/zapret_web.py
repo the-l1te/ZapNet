@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Zapret Web — локальный веб-интерфейс для управления Flowseal/zapret-discord-youtube.
-
-Возможности:
-  * дашборд: состояние службы, процесса winws2, версия, списки, настройки
-  * установка/удаление/перезапуск службы, выбор стратегии
-  * быстрые и полные тесты связи (Discord / YouTube / Google / Cloudflare)
-  * диагностика с автоматическим исправлением типовых проблем
-  * автоматическое обновление компонентов из GitHub (ветка или релиз)
-  * подсказки и инструкции
-
-Только стандартная библиотека Python 3.8+. Интерфейс на русском.
-Сервер слушает только 127.0.0.1 (локальная машина).
-"""
+"""Локальный веб-интерфейс для zapret. Слушает только 127.0.0.1."""
 
 import os
 import sys
@@ -41,23 +27,28 @@ from concurrent.futures import ThreadPoolExecutor
 # Путь к директории приложения: при frozen-сборке (exe) — рядом с exe,
 # в обычном запуске — рядом с этим скриптом.
 if getattr(sys, "frozen", False):
-    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
-    _MEIPASS = getattr(sys, "_MEIPASS", APP_DIR)
+    app_dir = os.path.dirname(os.path.abspath(sys.executable))
+    _MEIPASS = getattr(sys, "_MEIPASS", app_dir)
 else:
-    APP_DIR = os.path.dirname(os.path.abspath(__file__))
-    _MEIPASS = APP_DIR
-WEB_DIR = os.path.join(_MEIPASS, "web")
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    _MEIPASS = app_dir
+web_dir = os.path.join(_MEIPASS, "web")
 # если web/ не в _MEIPASS (dll-маpping при frozen), ищем рядом с exe
-if not os.path.isdir(WEB_DIR):
-    WEB_DIR = os.path.join(APP_DIR, "web")
-CONFIG_FILE = os.path.join(APP_DIR, "zapret_web.json")
-LOG_FILE = os.path.join(APP_DIR, "zapret_web.log")
-BACKUP_DIR = os.path.join(APP_DIR, "backups")
+if not os.path.isdir(web_dir):
+    web_dir = os.path.join(app_dir, "web")
+data_dir = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "zapret-web")
+config_file = os.path.join(data_dir, "user.json")
+old_config_file = os.path.join(app_dir, "zapret_web.json")
+log_file = os.path.join(app_dir, "zapret_web.log")
+backup_dir = os.path.join(app_dir, "backups")
 
-IS_WINDOWS = platform.system() == "Windows"
-CREATE_NO_WINDOW = 0x08000000
+is_windows = platform.system() == "Windows"
+hidden_window = 0x08000000
 
-DEFAULT_CONFIG = {
+default_config = {
+    "tutorial_done": False,
+    "strategy_uses": {},
+    "last_used": "",
     "zapret_path": "",
     "port": 8765,
     "bind": "127.0.0.1",
@@ -84,62 +75,61 @@ DEFAULT_CONFIG = {
     "language": "ru",
 }
 
-CONFIG_LOCK = threading.RLock()
-CFG = dict(DEFAULT_CONFIG)
-ROOT = None
-JOBS = {}
-JOBS_LOCK = threading.RLock()
-LOG_LOCK = threading.Lock()
-MEMORY_LOG = []
+config_lock = threading.RLock()
+user_config = dict(default_config)
+zapret_dir = None
+all_jobs = {}
+jobs_lock = threading.RLock()
+log_lock = threading.Lock()
+recent_log = []
 
 
-# --------------------------------------------------------------------------
 # Логирование
-# --------------------------------------------------------------------------
 
 def log(msg, level="INFO"):
     line = "[%s] %s: %s" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), level, msg)
-    with LOG_LOCK:
-        MEMORY_LOG.append(line)
-        if len(MEMORY_LOG) > 3000:
-            del MEMORY_LOG[:1500]
+    with log_lock:
+        recent_log.append(line)
+        if len(recent_log) > 3000:
+            del recent_log[:1500]
     try:
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
+        with open(log_file, "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except Exception:
         pass
 
 
-# --------------------------------------------------------------------------
 # Конфигурация
-# --------------------------------------------------------------------------
 
 def load_config():
-    global CFG
+    os.makedirs(data_dir, exist_ok=True)
+    if not os.path.isfile(config_file) and os.path.isfile(old_config_file):
+        shutil.copy(old_config_file, config_file)  # настройки из старых версий
+    global user_config
     data = {}
     try:
-        with open(CONFIG_FILE, "r", encoding="utf-8-sig") as f:
+        with open(config_file, "r", encoding="utf-8-sig") as f:
             data = json.load(f)
     except Exception:
         data = {}
-    cfg = dict(DEFAULT_CONFIG)
+    cfg = dict(default_config)
     for k, v in data.items():
         if k in cfg:
             cfg[k] = v
     # вложенные ключи не используем, все плоские
-    with CONFIG_LOCK:
-        CFG = cfg
+    with config_lock:
+        user_config = cfg
     return cfg
 
 
 def save_config():
-    with CONFIG_LOCK:
-        cfg = dict(CFG)
+    with config_lock:
+        cfg = dict(user_config)
     try:
-        tmp = CONFIG_FILE + ".tmp"
+        tmp = config_file + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, CONFIG_FILE)
+        os.replace(tmp, config_file)
         return True
     except Exception as e:
         log("Не удалось сохранить конфигурацию: %s" % e, "ERROR")
@@ -147,21 +137,19 @@ def save_config():
 
 
 def cfg_get(key, default=None):
-    with CONFIG_LOCK:
-        return CFG.get(key, default)
+    with config_lock:
+        return user_config.get(key, default)
 
 
 def cfg_set(key, value):
-    with CONFIG_LOCK:
-        CFG[key] = value
+    with config_lock:
+        user_config[key] = value
 
 
-# --------------------------------------------------------------------------
 # Вспомогательные функции ОС
-# --------------------------------------------------------------------------
 
 def is_admin():
-    if not IS_WINDOWS:
+    if not is_windows:
         return True
     try:
         return ctypes.windll.shell32.IsUserAnAdmin() != 0
@@ -175,8 +163,8 @@ def run(cmd, timeout=60, cwd=None, input_text=None, env=None, shell=False):
                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                   universal_newlines=True, errors="replace",
                   stdin=subprocess.DEVNULL if input_text is None else subprocess.PIPE)
-    if IS_WINDOWS:
-        kwargs["creationflags"] = CREATE_NO_WINDOW
+    if is_windows:
+        kwargs["creationflags"] = hidden_window
     if env is not None:
         kwargs["env"] = env
     try:
@@ -204,12 +192,12 @@ def detect_root():
     p = (cfg_get("zapret_path") or "").strip()
     if p and os.path.isfile(os.path.join(p, "service.bat")):
         return os.path.abspath(p)
-    parent = os.path.dirname(APP_DIR)
+    parent = os.path.dirname(app_dir)
     if os.path.isfile(os.path.join(parent, "service.bat")):
         return parent
-    if os.path.isfile(os.path.join(APP_DIR, "service.bat")):
-        return APP_DIR
-    base = parent if os.path.isdir(parent) else APP_DIR
+    if os.path.isfile(os.path.join(app_dir, "service.bat")):
+        return app_dir
+    base = parent if os.path.isdir(parent) else app_dir
     try:
         for name in sorted(os.listdir(base)):
             d = os.path.join(base, name)
@@ -237,9 +225,7 @@ def fmt_time(ts):
         return "—"
 
 
-# --------------------------------------------------------------------------
 # Чтение состояния zapret
-# --------------------------------------------------------------------------
 
 def read_local_version(root):
     try:
@@ -261,7 +247,7 @@ def launch_winws(cmd):
     """Запуск winws2 обычным скрытым процессом (если служба Windows не стартует)."""
     exe_dir = os.path.dirname(cmd.split('"')[1])
     p = subprocess.Popen(cmd, cwd=exe_dir, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW if IS_WINDOWS else 0)
+                         stderr=subprocess.DEVNULL, creationflags=hidden_window if is_windows else 0)
     time.sleep(4)
     return p.poll() is None
 
@@ -275,7 +261,7 @@ def sc_query(name):
 
 
 def sc_query_real(name):
-    if not IS_WINDOWS:
+    if not is_windows:
         return "UNSUPPORTED"
     rc, out, err = run(["sc", "query", name], timeout=15)
     m = re.search(r"STATE\s*:\s*\d+\s+(\w+)", out)
@@ -287,7 +273,7 @@ def sc_query_real(name):
 
 
 def process_running(name):
-    if not IS_WINDOWS:
+    if not is_windows:
         try:
             rc, out, err = run(["pgrep", "-x", name], timeout=8)
             return rc == 0
@@ -298,7 +284,7 @@ def process_running(name):
 
 
 def reg_query(path, value_name=None):
-    if not IS_WINDOWS:
+    if not is_windows:
         return ""
     cmd = ["reg", "query", path]
     if value_name:
@@ -376,7 +362,7 @@ def game_filter_status(root):
     return {"exists": True, "mode": mode, "tcp": tcp, "udp": udp, "status": status}
 
 
-YOUTUBE_WS_MODES = ["disabled", "ws-fake", "ws-disorder", "ws-disorder2"]
+youtube_modes = ["disabled", "ws-fake", "ws-disorder", "ws-disorder2"]
 
 
 def youtube_ws_status(root):
@@ -388,7 +374,7 @@ def youtube_ws_status(root):
     if not requested:
         requested = "ws-disorder"
     mode = "disabled"
-    if requested in YOUTUBE_WS_MODES:
+    if requested in youtube_modes:
         mode = requested
     actions = {
         "ws-fake": '--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero',
@@ -419,12 +405,10 @@ def check_updates_status(root):
     return os.path.isfile(os.path.join(root, "utils", "check_updates.enabled"))
 
 
-# --------------------------------------------------------------------------
 # Редактирование листов (lists/*.txt и .service/hosts) из веб-интерфейса
-# --------------------------------------------------------------------------
 
 # разрешённые подпапки для редактирования листов; .service — hosts
-LISTS_DIRS = ("lists", ".service")
+list_folders = ("lists", ".service")
 
 
 def _safe_list_path(root, rel):
@@ -434,7 +418,7 @@ def _safe_list_path(root, rel):
     parts = [p for p in rel.split("/") if p not in ("", ".")]
     if not parts:
         return None
-    if parts[0] not in LISTS_DIRS:
+    if parts[0] not in list_folders:
         return None
     # запрещаем обход наверх
     for p in parts:
@@ -450,7 +434,7 @@ def _safe_list_path(root, rel):
 def list_list_files(root):
     """Список редактируемых листов со статисткой."""
     out = []
-    for sub in LISTS_DIRS:
+    for sub in list_folders:
         adir = os.path.join(root, sub)
         if not os.path.isdir(adir):
             continue
@@ -516,7 +500,7 @@ def resolve_unpack_root(target=None, custom_path=None):
     Возвращает абсолютный путь."""
     t = (target if target is not None else cfg_get("unpack_target", "internal")) or "internal"
     if t == "internal":
-        return os.path.join(APP_DIR, "zapret")
+        return os.path.join(app_dir, "zapret")
     cp = (custom_path if custom_path is not None else cfg_get("unpack_path", "")) or ""
     cp = cp.strip()
     if not cp:
@@ -580,8 +564,8 @@ def unpack_zapret(job, target=None, custom_path=None):
 
         # если цель существует — сдвигаем старое в backup
         if os.path.isdir(target_dir):
-            bk = os.path.join(BACKUP_DIR, datetime.datetime.now().strftime("unpack_%Y%m%d_%H%M%S"))
-            os.makedirs(BACKUP_DIR, exist_ok=True)
+            bk = os.path.join(backup_dir, datetime.datetime.now().strftime("unpack_%Y%m%d_%H%M%S"))
+            os.makedirs(backup_dir, exist_ok=True)
             shutil.move(target_dir, os.path.join(bk, repo or "zapret"))
             jlog(job, "Старая копия в резерве: %s" % bk)
 
@@ -609,14 +593,14 @@ def unpack_zapret(job, target=None, custom_path=None):
         cfg_set("remote_version", remote.get("version", ""))
         cfg_set("remote_commit", remote.get("commit", ""))
         cfg_set("remote_commit_date", remote.get("commit_date", ""))
-        STATUS_CACHE["remote"] = {
+        status_cache["remote"] = {
             "version": remote.get("version", ""), "commit": remote.get("commit", ""),
             "commit_date": remote.get("commit_date", ""), "error": remote.get("error", "")}
-        STATUS_CACHE["update_available"] = False
+        status_cache["update_available"] = False
         save_config()
         # пересчитать ROOT
-        global ROOT
-        ROOT = target_dir
+        global zapret_dir
+        zapret_dir = target_dir
         jlog(job, "Обновлено. Папка zapret: %s" % target_dir)
         return {"ok": True, "path": target_dir, "commit": remote.get("commit", ""),
                 "version": read_local_version(target_dir)}
@@ -658,9 +642,7 @@ def strategy_description(name):
     return "Стратегия обхода"
 
 
-# --------------------------------------------------------------------------
 # Парсер bat-файлов (как в service.bat)
-# --------------------------------------------------------------------------
 
 def parse_strategy(root, filename):
     """Вернуть список аргументов winws2, как их строит service.bat."""
@@ -714,9 +696,7 @@ def build_binpath(root, filename):
     return bin_path, args
 
 
-# --------------------------------------------------------------------------
 # Управление службой
-# --------------------------------------------------------------------------
 
 def free_winws(job=None):
     """Закрыть чужие копии winws: вторая копия с тем же фильтром не запускается."""
@@ -828,9 +808,7 @@ def restart_service(root, job=None):
     return start_service(root, job)
 
 
-# --------------------------------------------------------------------------
 # Тесты соединения
-# --------------------------------------------------------------------------
 
 class Target:
     def __init__(self, name, url="", ping=""):
@@ -868,7 +846,7 @@ def load_targets(root):
 
 
 def curl_binary():
-    if IS_WINDOWS:
+    if is_windows:
         p = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
         if os.path.isfile(p):
             return p
@@ -879,7 +857,7 @@ def test_url(url, timeout=5):
     res = {"http": None, "tls12": None, "tls13": None, "error": ""}
     curl = curl_binary()
     if curl:
-        devnull = "NUL" if IS_WINDOWS else "/dev/null"
+        devnull = "NUL" if is_windows else "/dev/null"
         base = [curl, "-q", "--noproxy", "*", "-I", "-s", "-m", str(timeout),
                 "--connect-timeout", "2", "-o", devnull, "-w", "%{http_code}"]
         variants = [
@@ -909,7 +887,7 @@ def test_url(url, timeout=5):
 
 
 def ping_host(host):
-    if IS_WINDOWS:
+    if is_windows:
         cmd = ["ping", "-n", "2", "-w", "1500", host]
     else:
         cmd = ["ping", "-c", "2", "-W", "1", host]
@@ -961,7 +939,7 @@ def dpi_freeze_check():
     curl = curl_binary()
     if not curl:
         return {"supported": False, "verdict": "unknown", "detail": "curl не найден"}
-    devnull = "NUL" if IS_WINDOWS else "/dev/null"
+    devnull = "NUL" if is_windows else "/dev/null"
     url = "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
     cmd = [curl, "-q", "--noproxy", "*", "-r", "0-20480", "-s", "-m", "8",
            "--connect-timeout", "3", "-o", devnull, "-w",
@@ -986,7 +964,7 @@ def dpi_freeze_check():
 
 
 def run_quick_test(job):
-    root = ROOT
+    root = zapret_dir
     jlog(job, "=== Быстрый тест соединения ===")
     results = []
     targets = load_targets(root)
@@ -1055,9 +1033,7 @@ def run_quick_test(job):
             "checked_at": now_ts()}
 
 
-# --------------------------------------------------------------------------
 # Полный тест стратегий
-# --------------------------------------------------------------------------
 
 def stop_all_winws():
     run(["taskkill", "/IM", "winws.exe", "/IM", "winws2.exe", "/F"], timeout=20)
@@ -1069,7 +1045,7 @@ def start_strategy_process(root, filename):
     env["NO_UPDATE_CHECK"] = "1"
     try:
         subprocess.Popen(["cmd", "/c", bat], cwd=root, env=env,
-                         creationflags=CREATE_NO_WINDOW if IS_WINDOWS else 0,
+                         creationflags=hidden_window if is_windows else 0,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         return False
@@ -1089,7 +1065,7 @@ def score_targets(results):
 
 
 def run_full_test(job, configs, auto_install):
-    root = ROOT
+    root = zapret_dir
     jlog(job, "=== Полный тест стратегий ===")
     jlog(job, "Режим: %s, автоустановка лучшей: %s" %
            ("все конфиги" if configs == "all" else "выбранные", "да" if auto_install else "нет"))
@@ -1187,12 +1163,10 @@ def run_full_test(job, configs, auto_install):
             "targets": len(url_targets), "finished_at": now_ts()}
 
 
-# --------------------------------------------------------------------------
 # Диагностика
-# --------------------------------------------------------------------------
 
 def run_diagnostics(job, auto_fix=None):
-    root = ROOT
+    root = zapret_dir
     if auto_fix is None:
         auto_fix = bool(cfg_get("auto_fix", True))
     jlog(job, "=== Диагностика ===")
@@ -1203,11 +1177,11 @@ def run_diagnostics(job, auto_fix=None):
                        "fix": fix, "fix_label": fix_label})
         jlog(job, "[%s] %s %s" % (level.upper(), title, detail))
 
-    if not IS_WINDOWS:
+    if not is_windows:
         add("warn", "Не Windows", "Диагностика служб доступна только в Windows.", None)
 
     # BFE
-    if IS_WINDOWS:
+    if is_windows:
         state = sc_query("BFE")
         if state == "RUNNING":
             add("ok", "База фильтрации (BFE)", "работает")
@@ -1218,7 +1192,7 @@ def run_diagnostics(job, auto_fix=None):
     # прокси
     proxy_enabled = False
     proxy_server = ""
-    if IS_WINDOWS:
+    if is_windows:
         out = reg_query(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings", "ProxyEnable")
         m = re.search(r"0x([0-9a-fA-F]+)", out)
         if m:
@@ -1235,13 +1209,13 @@ def run_diagnostics(job, auto_fix=None):
 
     # TCP timestamps
     ts_ok = False
-    if IS_WINDOWS:
+    if is_windows:
         rc, out, err = run(["netsh", "interface", "tcp", "show", "global"], timeout=20)
         ts_ok = bool(re.search(r"[Tt]imestamps?[^\n]*[Ee]nabled", out or ""))
         if not ts_ok:
             # другой язык
             ts_ok = "включены" in (out or "").lower() or "enabled" in (out or "").lower()
-    if IS_WINDOWS:
+    if is_windows:
         if ts_ok:
             add("ok", "TCP timestamps", "включены")
         else:
@@ -1261,7 +1235,7 @@ def run_diagnostics(job, auto_fix=None):
         add("ok", "AdGuard", "не найден")
 
     # конфликтующие службы
-    if IS_WINDOWS:
+    if is_windows:
         conflicts = []
         for svc in ["Killer", "Intel Connectivity", "TracSrvWrapper", "EPWD",
                     "SmartByte", "GoodbyeDPI", "discordfix_zapret", "winws1", "winws2"]:
@@ -1278,17 +1252,17 @@ def run_diagnostics(job, auto_fix=None):
             add("ok", "Конфликтующие службы", "не найдены")
 
     # кириллица в пути
-    if ROOT and re.search(r"[а-яА-ЯёЁ]", ROOT):
-        add("warn", "Путь содержит кириллицу", ROOT, None)
+    if zapret_dir and re.search(r"[а-яА-ЯёЁ]", zapret_dir):
+        add("warn", "Путь содержит кириллицу", zapret_dir, None)
     else:
         add("ok", "Путь установки", "без кириллицы и пробелов")
 
     # OneDrive
-    if ROOT and "onedrive" in ROOT.lower():
+    if zapret_dir and "onedrive" in zapret_dir.lower():
         add("warn", "Папка OneDrive", "zapret находится в OneDrive — это может мешать работе. Лучше перенести, например, в C:\\zapret", None)
 
     # WinDivert
-    if IS_WINDOWS:
+    if is_windows:
         if process_running("winws2.exe"):
             add("ok", "winws2.exe", "работает")
         else:
@@ -1306,7 +1280,7 @@ def run_diagnostics(job, auto_fix=None):
 
     # DNS over HTTPS
     doh = 0
-    if IS_WINDOWS:
+    if is_windows:
         rc, out, err = run(["powershell", "-NoProfile", "-Command",
                             "Get-ChildItem -Recurse -Path 'HKLM:System\\CurrentControlSet\\Services\\Dnscache\\InterfaceSpecificParameters\\' "
                             "-ErrorAction SilentlyContinue | Get-ItemProperty | "
@@ -1323,7 +1297,7 @@ def run_diagnostics(job, auto_fix=None):
             "включите DNS-over-HTTPS в браузере (dns.google) — это важно для YouTube", None)
 
     # hosts
-    if IS_WINDOWS:
+    if is_windows:
         hosts_path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                                   "System32", "drivers", "etc", "hosts")
         try:
@@ -1349,7 +1323,7 @@ def run_diagnostics(job, auto_fix=None):
         add("warn", "Служба zapret", state.lower())
 
     # авто-исправления при проблемах связи
-    if auto_fix and IS_WINDOWS:
+    if auto_fix and is_windows:
         jlog(job, "Авто-исправление: очистка DNS и перезапуск службы при необходимости...")
         run(["ipconfig", "/flushdns"], timeout=20)
         if state in ("STOPPED", "STOP_PENDING") and strat:
@@ -1364,7 +1338,7 @@ def run_diagnostics(job, auto_fix=None):
 
 
 def fix_tcp_timestamps():
-    if not IS_WINDOWS:
+    if not is_windows:
         return False
     rc, out, err = run(["netsh", "interface", "tcp", "set", "global", "timestamps=enabled"], timeout=20)
     return rc == 0
@@ -1381,7 +1355,7 @@ def remove_conflicts(services):
 
 
 def clear_discord_cache(job=None):
-    if not IS_WINDOWS:
+    if not is_windows:
         return {"ok": False, "detail": "не Windows"}
     import glob
     base = os.environ.get("APPDATA", "")
@@ -1432,17 +1406,15 @@ def apply_fix(fix_id, job=None):
     if fix_id == "update_ipset":
         return ipset_update(job)
     if fix_id == "restart_service":
-        return restart_service(ROOT, job)
+        return restart_service(zapret_dir, job)
     if fix_id == "start_service":
-        return start_service(ROOT, job)
+        return start_service(zapret_dir, job)
     if fix_id == "stop_service":
-        return stop_service(ROOT, job)
+        return stop_service(zapret_dir, job)
     return {"ok": False, "detail": "неизвестное исправление: %s" % fix_id}
 
 
-# --------------------------------------------------------------------------
 # Списки, hosts, настройки
-# --------------------------------------------------------------------------
 
 def http_get(url, timeout=15, headers=None):
     req = urllib.request.Request(url, headers=headers or {"User-Agent": "zapret-web/1.0"})
@@ -1456,7 +1428,7 @@ def fetch_raw(owner, repo, branch, path, timeout=15):
 
 
 def ipset_update(job=None):
-    root = ROOT
+    root = zapret_dir
     owner, repo, branch = cfg_get("repo_owner"), cfg_get("repo_name"), cfg_get("repo_branch")
     jlog(job, "Обновление ipset из %s/%s@%s..." % (owner, repo, branch))
     data = fetch_raw(owner, repo, branch, ".service/ipset-service.txt", timeout=25)
@@ -1475,7 +1447,7 @@ def ipset_update(job=None):
 
 
 def ipset_set_mode(mode, job=None):
-    root = ROOT
+    root = zapret_dir
     list_path = os.path.join(root, "lists", "ipset-all.txt")
     backup = os.path.join(root, "lists", "ipset-all.txt.backup")
     cur = ipset_status(root)
@@ -1504,7 +1476,7 @@ def ipset_set_mode(mode, job=None):
 
 
 def set_game_filter(mode, job=None):
-    root = ROOT
+    root = zapret_dir
     st = game_filter_status(root)
     path = os.path.join(root, "utils", "game_filter.enabled")
     if mode == "disabled":
@@ -1521,7 +1493,7 @@ def set_game_filter(mode, job=None):
 
 
 def set_youtube_ws(mode, job=None):
-    root = ROOT
+    root = zapret_dir
     path = os.path.join(root, "utils", "youtube_ws.enabled")
     if mode == "disabled":
         try:
@@ -1529,7 +1501,7 @@ def set_youtube_ws(mode, job=None):
         except Exception:
             pass
         return {"ok": True, "mode": "disabled"}
-    if mode not in YOUTUBE_WS_MODES:
+    if mode not in youtube_modes:
         return {"ok": False, "detail": "неизвестный режим: %s" % mode}
     with open(path, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("mode=%s\r\n" % mode)
@@ -1537,7 +1509,7 @@ def set_youtube_ws(mode, job=None):
 
 
 def set_check_updates(enabled, job=None):
-    root = ROOT
+    root = zapret_dir
     path = os.path.join(root, "utils", "check_updates.enabled")
     if enabled:
         with open(path, "w", encoding="utf-8") as f:
@@ -1550,12 +1522,12 @@ def set_check_updates(enabled, job=None):
     return {"ok": True, "enabled": enabled}
 
 
-HOSTS_BEGIN = "# BEGIN zapret-web hosts"
-HOSTS_END = "# END zapret-web hosts"
+hosts_begin = "# BEGIN zapret-web hosts"
+hosts_end = "# END zapret-web hosts"
 
 
 def hosts_update(job=None, apply=True):
-    root = ROOT
+    root = zapret_dir
     owner, repo, branch = cfg_get("repo_owner"), cfg_get("repo_name"), cfg_get("repo_branch")
     jlog(job, "Загрузка hosts из репозитория...")
     data = fetch_raw(owner, repo, branch, ".service/hosts", timeout=20)
@@ -1564,7 +1536,7 @@ def hosts_update(job=None, apply=True):
     jlog(job, "Загружено записей: %d" % len(lines))
     if not apply:
         return {"ok": True, "dry_run": True, "lines": len(lines)}
-    if not IS_WINDOWS:
+    if not is_windows:
         return {"ok": False, "detail": "hosts можно менять только в Windows"}
     hosts_path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                               "System32", "drivers", "etc", "hosts")
@@ -1574,12 +1546,12 @@ def hosts_update(job=None, apply=True):
     except Exception:
         current = ""
     # удаляем прежний блок zapret-web
-    pattern = re.compile(re.escape(HOSTS_BEGIN) + r".*?" + re.escape(HOSTS_END) + r"[^\n]*\n?",
+    pattern = re.compile(re.escape(hosts_begin) + r".*?" + re.escape(hosts_end) + r"[^\n]*\n?",
                          re.S)
     current = pattern.sub("", current)
     if not current.endswith("\n") and current:
         current += "\n"
-    block = "\n%s\n%s\n%s\n" % (HOSTS_BEGIN, "\n".join(lines), HOSTS_END)
+    block = "\n%s\n%s\n%s\n" % (hosts_begin, "\n".join(lines), hosts_end)
     try:
         with open(hosts_path, "w", encoding="utf-8") as f:
             f.write(current + block)
@@ -1590,9 +1562,7 @@ def hosts_update(job=None, apply=True):
     return {"ok": True, "lines": len(lines)}
 
 
-# --------------------------------------------------------------------------
 # Обновление из GitHub
-# --------------------------------------------------------------------------
 
 def github_api(url, timeout=15):
     return json.loads(http_get(url, timeout=timeout,
@@ -1612,7 +1582,7 @@ def get_remote_info():
         # падение на git ls-remote — не тратит лимит API GitHub
         try:
             rc, so, _ = run(["git", "ls-remote", "https://github.com/%s/%s.git" % (owner, repo),
-                             "refs/heads/%s" % branch], cwd=APP_DIR, timeout=30)
+                             "refs/heads/%s" % branch], cwd=app_dir, timeout=30)
             if rc == 0 and so.strip():
                 out["commit"] = so.strip().split()[0]
             else:
@@ -1629,7 +1599,7 @@ def get_remote_info():
 
 def check_updates(job=None):
     remote = get_remote_info()
-    local_version = read_local_version(ROOT) if ROOT else ""
+    local_version = read_local_version(zapret_dir) if zapret_dir else ""
     installed_commit = cfg_get("installed_commit", "")
     commit_known = bool(installed_commit)
     update_available = False
@@ -1683,7 +1653,7 @@ def download_with_progress(url, dest, job=None, timeout=20):
 
 
 def apply_update(job=None):
-    root = ROOT
+    root = zapret_dir
     owner, repo, branch = cfg_get("repo_owner"), cfg_get("repo_name"), cfg_get("repo_branch")
     mode = cfg_get("update_mode", "branch")
     jlog(job, "=== Обновление компонентов (%s) ===" % mode)
@@ -1728,7 +1698,7 @@ def apply_update(job=None):
             stop_service(root, job)
 
         # резервная копия
-        backup = os.path.join(BACKUP_DIR, datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+        backup = os.path.join(backup_dir, datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
         os.makedirs(backup, exist_ok=True)
         for item in ["bin", "lua", "lists", "utils", ".service"]:
             s = os.path.join(root, item)
@@ -1806,12 +1776,12 @@ def apply_update(job=None):
         cfg_set("remote_version", remote.get("version", ""))
         cfg_set("remote_commit", remote.get("commit", ""))
         cfg_set("remote_commit_date", remote.get("commit_date", ""))
-        STATUS_CACHE["remote"] = {
+        status_cache["remote"] = {
             "version": remote.get("version", ""),
             "commit": remote.get("commit", ""),
             "commit_date": remote.get("commit_date", ""),
             "error": remote.get("error", "")}
-        STATUS_CACHE["update_available"] = False
+        status_cache["update_available"] = False
         save_config()
 
         if was_running:
@@ -1826,9 +1796,7 @@ def apply_update(job=None):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-# --------------------------------------------------------------------------
 # Джобы
-# --------------------------------------------------------------------------
 
 def jlog(job, msg, level="INFO"):
     if job is None:
@@ -1837,7 +1805,7 @@ def jlog(job, msg, level="INFO"):
         raise RuntimeError("Отменено")
     job["beat"] = time.time()
     line = "[%s] %s" % (datetime.datetime.now().strftime("%H:%M:%S"), msg)
-    with JOBS_LOCK:
+    with jobs_lock:
         job["log"].append(line)
         if len(job["log"]) > 3000:
             del job["log"][:1500]
@@ -1849,8 +1817,8 @@ def new_job(jtype, title=""):
     job = {"id": jid, "type": jtype, "title": title, "status": "running",
            "progress": 0, "log": [], "beat": time.time(), "result": None, "error": "",
            "started": now_ts(), "finished": 0}
-    with JOBS_LOCK:
-        JOBS[jid] = job
+    with jobs_lock:
+        all_jobs[jid] = job
     return job
 
 
@@ -1878,8 +1846,8 @@ def job_thread(job, _func, **kwargs):
 
 
 def get_job(jid):
-    with JOBS_LOCK:
-        j = JOBS.get(jid)
+    with jobs_lock:
+        j = all_jobs.get(jid)
         if not j:
             return None
         return {"id": j["id"], "type": j["type"], "title": j["title"],
@@ -1889,21 +1857,33 @@ def get_job(jid):
                 "error": j["error"], "started": j["started"], "finished": j["finished"]}
 
 
-# --------------------------------------------------------------------------
 # Статус
-# --------------------------------------------------------------------------
 
-STALL = 180
+stall = 180
+
+
+def user_memory():
+    uses = cfg_get("strategy_uses") or {}
+    return {"last": cfg_get("last_used", ""), "usual": max(uses, key=uses.get) if uses else "",
+            "tutorial_done": bool(cfg_get("tutorial_done"))}
+
+
+def remember_strategy(name):
+    uses = dict(cfg_get("strategy_uses") or {})
+    uses[name] = uses.get(name, 0) + 1
+    cfg_set("strategy_uses", uses)
+    cfg_set("last_used", name)
+    save_config()
 
 
 def build_status():
     # сторож: задача без единого признака жизни снимается сама
-    for j in list(JOBS.values()):
-        if j["status"] == "running" and time.time() - j["beat"] > STALL:
+    for j in list(all_jobs.values()):
+        if j["status"] == "running" and time.time() - j["beat"] > stall:
             log("Задача зависла и снята: %s" % j["title"], "ERROR")
             j.update(cancel=True, status="error",
-                     error="Нет ответа %d с. Проверьте доступ к GitHub и антивирус" % STALL)
-    root = ROOT
+                     error="Нет ответа %d с. Проверьте доступ к GitHub и антивирус" % stall)
+    root = zapret_dir
     root_ok = bool(root and os.path.isfile(os.path.join(root, "service.bat")))
     version = read_local_version(root) if root_ok else ""
     service_state = sc_query(cfg_get("service_name", "zapret")) if root_ok else "UNSUPPORTED"
@@ -1918,13 +1898,13 @@ def build_status():
     update_available = False
     if root_ok and cfg_get("auto_update_check") and cfg_get("last_update_check"):
         # не дёргать сеть на каждую отрисовку — только кэш или сохранённые данные проверки
-        cached = STATUS_CACHE.get("remote")
+        cached = status_cache.get("remote")
         remote = cached or {
             "version": cfg_get("remote_version", ""),
             "commit": cfg_get("remote_commit", ""),
             "commit_date": cfg_get("remote_commit_date", ""),
             "error": ""}
-        update_available = STATUS_CACHE.get("update_available")
+        update_available = status_cache.get("update_available")
         if update_available is None:
             # вычислить из сохранённых данных, если кэш пуст
             rcomm = remote.get("commit", "")
@@ -1939,9 +1919,9 @@ def build_status():
                 update_available = True
     return {
         "platform": platform.system(),
-        "is_windows": IS_WINDOWS,
+        "is_windows": is_windows,
         "admin": is_admin(),
-        "app_dir": APP_DIR,
+        "app_dir": app_dir,
         "zapret_root": root,
         "root_ok": root_ok,
         "version": version,
@@ -1957,23 +1937,22 @@ def build_status():
                      "auto_fix": cfg_get("auto_fix")},
         "strategies": strats,
         "strategy_count": len(strats),
-        "config": {k: v for k, v in CFG.items() if k != "pin"},
+        "config": {k: v for k, v in user_config.items() if k != "pin"},
         "pin_set": bool(cfg_get("pin")),
         "server_time": now_ts(),
-        "build": BUILD,
-        "app_update": APP_UPDATE,
+        "build": app_version,
+        "memory": user_memory(),
+        "app_update": app_update_state,
         "job": next(({k: j.get(k, "") for k in ("id", "type", "title", "progress", "current")}
-                     for j in list(JOBS.values()) if j["status"] == "running" and j["type"] != "update_check"), None),
-        "autostart": IS_WINDOWS and run(["schtasks", "/query", "/tn", "ZapretWeb"])[0] == 0,
+                     for j in list(all_jobs.values()) if j["status"] == "running" and j["type"] != "update_check"), None),
+        "autostart": is_windows and run(["schtasks", "/query", "/tn", "ZapretWeb"])[0] == 0,
     }
 
 
-STATUS_CACHE = {"remote": {}, "update_available": None}
+status_cache = {"remote": {}, "update_available": None}
 
 
-# --------------------------------------------------------------------------
 # HTTP сервер
-# --------------------------------------------------------------------------
 
 class Handler(object):
     pass
@@ -2047,7 +2026,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._serve_index()
         if path.startswith("/assets/"):
             return self._serve_static(path)
-        if path in ("/last-ui.css", "/last-ui.js", "/extra.js"):
+        if path in ("/last-ui.css", "/last-ui.js", "/extra.js", "/app.css", "/extra.css"):
             return self._serve_static(path)
         if path.startswith("/api/"):
             if not self._check_pin():
@@ -2064,7 +2043,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         return self._api_post(path)
 
     def _serve_index(self):
-        p = os.path.join(WEB_DIR, "index.html")
+        p = os.path.join(web_dir, "index.html")
         try:
             with open(p, "r", encoding="utf-8") as f:
                 html = f.read()
@@ -2072,7 +2051,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             html = "<h1>zapret-web: index.html не найден</h1>"
         self._send_text(html, 200, "text/html; charset=utf-8")
 
-    MIME_MAP = {
+    mime_types = {
         ".ico": "image/x-icon",
         ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8",
@@ -2094,11 +2073,11 @@ class ApiHandler(BaseHTTPRequestHandler):
         safe = os.path.normpath(rel).replace("\\", "/")
         if safe.startswith("..") or "/.." in safe or safe.startswith("/"):
             return self._send_text("Forbidden", 403)
-        p = os.path.join(WEB_DIR, safe)
+        p = os.path.join(web_dir, safe)
         if not os.path.isfile(p):
             return self._send_text("Not found", 404)
         ext = os.path.splitext(p)[1].lower()
-        ctype = self.MIME_MAP.get(ext, "application/octet-stream")
+        ctype = self.mime_types.get(ext, "application/octet-stream")
         try:
             with open(p, "rb") as f:
                 data = f.read()
@@ -2118,8 +2097,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/status":
             return self._send_json(build_status())
         if path == "/api/log":
-            with LOG_LOCK:
-                data = list(MEMORY_LOG)
+            with log_lock:
+                data = list(recent_log)
             return self._send_json({"log": data})
         if path.startswith("/api/job/"):
             jid = path.rsplit("/", 1)[-1]
@@ -2128,23 +2107,23 @@ class ApiHandler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "no job"}, 404)
             return self._send_json(job)
         if path == "/api/jobs":
-            with JOBS_LOCK:
+            with jobs_lock:
                 items = [{"id": j["id"], "type": j["type"], "title": j["title"],
                           "status": j["status"], "progress": j["progress"],
                           "started": j["started"], "finished": j["finished"]}
-                         for j in list(JOBS.values())[-20:]]
+                         for j in list(all_jobs.values())[-20:]]
             return self._send_json({"jobs": items})
         if path == "/api/lists":
-            if not ROOT or not os.path.isdir(ROOT):
+            if not zapret_dir or not os.path.isdir(zapret_dir):
                 return self._send_json({"files": []})
-            return self._send_json({"files": list_list_files(ROOT)})
+            return self._send_json({"files": list_list_files(zapret_dir)})
         if path == "/api/list":
             from urllib.parse import unquote_plus, urlparse, parse_qs
             qs = parse_qs(urlparse(self.path).query)
             rel = qs.get("path", [""])[0]
             if not rel:
                 return self._send_json({"error": "path обязателен"}, 400)
-            data, err = read_list_file(ROOT, unquote_plus(rel))
+            data, err = read_list_file(zapret_dir, unquote_plus(rel))
             if err:
                 return self._send_json({"error": err}, 404)
             return self._send_json(data)
@@ -2166,7 +2145,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._send_json({"error": "forbidden"}, 403)
         heavy = ("quick_test", "full_test", "diagnostics", "fix", "install_strategy", "remove_service", "unpack_zapret",
                  "start_service", "stop_service", "restart_service", "update_apply")
-        if action in heavy and any(j["status"] == "running" and j["type"] != "update_check" for j in list(JOBS.values())):
+        if action in heavy and any(j["status"] == "running" and j["type"] != "update_check" for j in list(all_jobs.values())):
             return self._send_json({"error": "Дождитесь окончания текущей задачи"}, 409)
 
         if action in heavy and app_busy():
@@ -2174,14 +2153,19 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if action == "app_update_check":
             app_update_check()
-            return self._send_json(APP_UPDATE)
+            return self._send_json(app_update_state)
 
         if action == "app_update_apply":
             threading.Thread(target=app_update_apply, daemon=True).start()
             return self._send_json({"ok": True})
 
+        if action == "tutorial_done":
+            cfg_set("tutorial_done", True)
+            save_config()
+            return self._send_json({"ok": True})
+
         if action == "cancel":
-            for j in list(JOBS.values()):
+            for j in list(all_jobs.values()):
                 if j["status"] == "running":
                     j.update(cancel=True, status="error", error="Отменено")
             return self._send_json({"ok": True})
@@ -2198,9 +2182,9 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if action == "shutdown":
             def bye():
-                for j in list(JOBS.values()):
+                for j in list(all_jobs.values()):
                     j["cancel"] = True
-                if IS_WINDOWS:
+                if is_windows:
                     run(["sc", "stop", cfg_get("service_name", "zapret")])
                     stop_all_winws()
                     time.sleep(1.5)
@@ -2235,8 +2219,9 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if action == "install_strategy":
             name = body.get("name", "")
-            if not name or not os.path.isfile(os.path.join(ROOT, name)):
+            if not name or not os.path.isfile(os.path.join(zapret_dir, name)):
                 return self._send_json({"error": "Стратегия не найдена: %s" % name}, 400)
+            remember_strategy(name)
             job = new_job("install", "Установка стратегии %s" % name)
             job_thread(job, _job_install, name=name)
             return self._send_json({"job": job["id"]})
@@ -2276,9 +2261,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             text = body.get("text", "")
             if not rel:
                 return self._send_json({"error": "path обязателен"}, 400)
-            if ROOT is None:
+            if zapret_dir is None:
                 return self._send_json({"error": "папка zapret не найдена"}, 400)
-            data, err = write_list_file(ROOT, rel, text)
+            data, err = write_list_file(zapret_dir, rel, text)
             if err:
                 return self._send_json({"error": err}, 400)
             log("Лист обновлён: %s" % rel)
@@ -2298,10 +2283,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             if key == "ipset_mode":
                 r = ipset_set_mode(str(value))
             elif key == "game_filter":
-                os.makedirs(os.path.join(ROOT, "utils"), exist_ok=True)
-                active = get_strategy_name(ROOT)
+                os.makedirs(os.path.join(zapret_dir, "utils"), exist_ok=True)
+                active = get_strategy_name(zapret_dir)
                 r = set_game_filter(str(value))
-                if active and os.path.isfile(os.path.join(ROOT, active)):  # применить сразу
+                if active and os.path.isfile(os.path.join(zapret_dir, active)):  # применить сразу
                     job = new_job("install_strategy", "Применяю Game Filter")
                     job_thread(job, _job_install, name=active)
             elif key == "youtube_ws":
@@ -2328,28 +2313,28 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if k in body:
                     cfg_set(k, body[k])
             if body.get("zapret_path"):
-                global ROOT
-                ROOT = detect_root()
+                global zapret_dir
+                zapret_dir = detect_root()
             save_config()
-            return self._send_json({"ok": True, "zapret_root": ROOT})
+            return self._send_json({"ok": True, "zapret_root": zapret_dir})
         except Exception as e:
             return self._send_json({"ok": False, "detail": str(e)}, 500)
 
 
 def _job_install(job, name):
     jlog(job, "Установка стратегии %s..." % name)
-    result = install_strategy(ROOT, name, job)
+    result = install_strategy(zapret_dir, name, job)
     jlog(job, "Служба: %s, стратегия: %s" % (result["state"], result["strategy"]))
     return result
 
 
 def _job_remove(job):
-    return remove_service(ROOT, job)
+    return remove_service(zapret_dir, job)
 
 
 def _job_simple(job, fn):
     jlog(job, "Выполняю: %s" % job["title"])
-    result = fn(ROOT, job)
+    result = fn(zapret_dir, job)
     state = result.get("state") if isinstance(result, dict) else None
     if state:
         jlog(job, "Состояние службы: %s" % state)
@@ -2367,25 +2352,23 @@ def _job_fix(job, fix_id):
 
 def _job_update_check(job):
     result = check_updates(job)
-    STATUS_CACHE["remote"] = result["remote"]
-    STATUS_CACHE["update_available"] = result["update_available"]
+    status_cache["remote"] = result["remote"]
+    status_cache["update_available"] = result["update_available"]
     return result
 
 
-# --------------------------------------------------------------------------
 # Автозапуск и периодические задачи
-# --------------------------------------------------------------------------
 
 def startup_tasks():
-    global ROOT
-    ROOT = detect_root()
+    global zapret_dir
+    zapret_dir = detect_root()
     log("Zapret Web запущен. Платформа: %s, папка zapret: %s" %
-        (platform.system(), ROOT))
-    if not os.path.isfile(os.path.join(ROOT, "service.bat")):
-        log("Внимание: service.bat не найден в %s" % ROOT, "WARN")
-    if not IS_WINDOWS:
+        (platform.system(), zapret_dir))
+    if not os.path.isfile(os.path.join(zapret_dir, "service.bat")):
+        log("Внимание: service.bat не найден в %s" % zapret_dir, "WARN")
+    if not is_windows:
         return
-    if not os.path.isfile(os.path.join(ROOT, "service.bat")):
+    if not os.path.isfile(os.path.join(zapret_dir, "service.bat")):
         job_thread(new_job("unpack", "Первая установка zapret"), unpack_zapret, target="internal")
         return
     # проверка обновлений по расписанию
@@ -2407,76 +2390,74 @@ def startup_tasks():
     if cfg_get("auto_start_service"):
         state = sc_query(cfg_get("service_name", "zapret"))
         if state == "STOPPED":
-            strat = get_strategy_name(ROOT)
+            strat = get_strategy_name(zapret_dir)
             if strat:
                 log("Автозапуск службы zapret...")
                 try:
-                    start_service(ROOT)
+                    start_service(zapret_dir)
                 except Exception as e:
                     log("Автозапуск: %s" % e, "ERROR")
 
 
-# --------------------------------------------------------------------------
 # main
-# --------------------------------------------------------------------------
 
-BUILD = "0.5.0"
+app_version = "0.6.0"
 
 
-APP_UPDATE = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
-APP_UPDATE_LOCK = threading.Lock()
-SERVER = None
-RESTART = False
+app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
+app_update_lock = threading.Lock()
+web_server = None
+restart_requested = False
 
 
 def app_busy():
-    return APP_UPDATE["state"] in ("waiting", "downloading", "restarting")
+    return app_update_state["state"] in ("waiting", "downloading", "restarting")
 
 
 def app_update_check():
     import updater
-    with APP_UPDATE_LOCK:
+    with app_update_lock:
         if app_busy():
             return
         try:
             latest = updater.check()
-            APP_UPDATE.update(state="available" if latest else "idle", latest=latest, error="")
+            app_update_state.update(state="available" if latest else "idle", latest=latest, error="")
         except Exception as e:
-            APP_UPDATE.update(state="error", error="Не удалось проверить обновление: %s" % e)
-            log(APP_UPDATE["error"], "WARN")
+            app_update_state.update(state="error", error="Не удалось проверить обновление: %s" % e)
+            log(app_update_state["error"], "WARN")
 
 
 def app_update_apply():
     """Ждёт конца задач, качает обновление и перезапускает программу."""
-    global RESTART
+    global restart_requested
     import updater
-    with APP_UPDATE_LOCK:
-        if APP_UPDATE["state"] not in ("available", "error") or not APP_UPDATE["latest"]:
+    with app_update_lock:
+        if app_update_state["state"] not in ("available", "error") or not app_update_state["latest"]:
             return
-        APP_UPDATE.update(state="waiting", done=0, total=0, file="", error="")
-    while any(j["status"] == "running" for j in list(JOBS.values())):
+        app_update_state.update(state="waiting", done=0, total=0, file="", error="")
+    while any(j["status"] == "running" for j in list(all_jobs.values())):
         time.sleep(1)
-    APP_UPDATE["state"] = "downloading"
+    app_update_state["state"] = "downloading"
     messages = []
 
     def report(msg):
         messages.append(msg)
         log(msg)
 
-    ok = updater.update(report, lambda d, t, f: APP_UPDATE.update(done=d, total=t, file=f))
+    ok = updater.update(report, lambda d, t, f: app_update_state.update(done=d, total=t, file=f))
     if not ok:
-        APP_UPDATE.update(state="error", error=messages[-1] if messages else "Обновление не установлено")
+        app_update_state.update(state="error", error=messages[-1] if messages else "Обновление не установлено")
         return
-    APP_UPDATE["state"] = "restarting"
-    RESTART = True
+    app_update_state["state"] = "restarting"
+    restart_requested = True
     time.sleep(2.5)  # страница успевает показать, что идёт перезапуск
-    SERVER.shutdown()
+    web_server.shutdown()
 
 
 def app_update_loop():
     time.sleep(6)
     app_update_check()
-    if APP_UPDATE["state"] == "available":  # при запуске ставим сразу
+    if app_update_state["state"] == "available":  # при запуске ставим сразу
         app_update_apply()
     while True:  # дальше только сообщаем, ставит пользователь
         time.sleep(1800)
@@ -2488,8 +2469,8 @@ def main():
         sys.stdout = sys.stderr = open(os.devnull, "w")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     load_config()
-    global ROOT
-    ROOT = detect_root()
+    global zapret_dir
+    zapret_dir = detect_root()
 
     port = 8765
     bind = "127.0.0.1"
@@ -2504,7 +2485,7 @@ def main():
             bind = args[i + 1]; bind_set = True; i += 2
         elif args[i] == "--root" and i + 1 < len(args):
             cfg_set("zapret_path", args[i + 1]); i += 2
-            ROOT = detect_root()
+            zapret_dir = detect_root()
         elif args[i] in ("--help", "-h"):
             print(__doc__)
             return
@@ -2523,7 +2504,7 @@ def main():
         base = "http://127.0.0.1:%s/" % port
         web.open(base, timeout=2)
         try:
-            old = json.load(web.open(base + "api/status", timeout=20)).get("build") != BUILD
+            old = json.load(web.open(base + "api/status", timeout=20)).get("build") != app_version
             if old:  # запущена прошлая версия: закрываем её
                 web.open(urllib.request.Request(base + "api/action", b'{"action":"shutdown"}',
                                                 {"X-Zapret-Pin": ""}), timeout=10)
@@ -2548,20 +2529,20 @@ def main():
     url = "http://%s:%s/" % (bind, port)
     log("Откройте в браузере: %s" % url)
     print("Zapret Web запущен: %s" % url)
-    if IS_WINDOWS and not background:
+    if is_windows and not background:
         try:
             import webbrowser
             threading.Timer(1.0, lambda: webbrowser.open(url)).start()
         except Exception:
             pass
-    global SERVER
-    SERVER = server
+    global web_server
+    web_server = server
     threading.Thread(target=app_update_loop, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
-    if RESTART:
+    if restart_requested:
         server.server_close()
         rest = [a for a in sys.argv[1:] if a != "--background"]
         subprocess.Popen([sys.executable, os.path.abspath(__file__), "--background"] + rest)

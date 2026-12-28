@@ -1,20 +1,5 @@
 "use strict";
 (() => {
-const css = document.createElement("style");
-css.textContent = `.zx-full{position:fixed;inset:0;z-index:9999;background:#08080a;color:#fff;transition:opacity .7s;font-weight:700;text-align:center}
-.zx-logo{position:absolute;left:50%;top:45%;width:200px;height:200px;margin:-100px}.zx-logo img{position:absolute;inset:0;width:100%}
-.zx-t{position:absolute;top:calc(45% + 130px);width:100%;font-size:26px;white-space:pre}.zx-t span{display:inline-block}
-.zx-bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:900;background:#151518;color:#fff;border:1px solid #555;padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.zx-bar[hidden]{display:none}@media(min-width:1000px){div.zx-bar[role=status]{left:284px}}.zx-ring{position:fixed;z-index:10000;pointer-events:none;border:4px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.78),0 0 30px #fff;animation:zxp 1s infinite alternate}@keyframes zxp{to{border-color:#888}}
-.zx-card{position:fixed;margin:0;width:380px;max-width:calc(100vw - 24px);background:#fff;color:#000;border:0;border-radius:10px;padding:20px;font-size:17px;z-index:10001}.zx-card::backdrop{background:none}.zx-card h2{font-size:20px;margin:0 0 8px}.zx-card button{background:#000;color:#fff;border:0;padding:10px 18px;cursor:pointer;margin-top:12px}
-.zx-block{position:fixed;inset:0;z-index:9998}.zx-block[hidden]{display:none}
-@media(max-width:920px){header.ls-topbar{flex-wrap:wrap}div.zx-tools{flex-basis:100%}}
-@media(max-width:560px),(max-height:560px){header.ls-topbar{position:static}}
-@media(max-height:560px){div.zx-card{padding:12px 16px;font-size:15px}.zx-card h2{font-size:17px;margin:0 0 4px}.zx-card p{margin:4px 0}.zx-card button{margin-top:6px;padding:8px 14px}}
-div.zx-bar.zx-up{bottom:auto;top:12px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));z-index:9000;box-shadow:0 12px 40px #000}
-.zx-up span{flex:1 1 220px}.zx-up progress{width:100%;height:6px;appearance:none;border:0;background:#2a2a2e}.zx-up progress::-webkit-progress-bar{background:#2a2a2e}.zx-up progress::-webkit-progress-value{background:#fff;transition:width .3s}.zx-up progress::-moz-progress-bar{background:#fff}
-.zx-bar button:not(.btn){background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}`;
-document.head.append(css);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const quint = "cubic-bezier(.22,1,.36,1)";
 function screen(text) {
@@ -24,7 +9,13 @@ function screen(text) {
   document.body.append(o);
   return {o, logo: o.firstChild, arrows: [...o.firstChild.children], letters: [...o.lastChild.children]};
 }
-const close = async o => { o.style.opacity = 0; await wait(700); o.remove(); };
+const close = async o => {
+  const out = {duration: 900, easing: quint, fill: "forwards"};
+  o.querySelector(".zx-logo").animate([{scale: 1, opacity: 1}, {scale: 1.3, opacity: 0}], out);
+  o.querySelector(".zx-t").animate([{opacity: 1, translate: "0 0"}, {opacity: 0, translate: "0 24px"}], out);
+  await o.animate([{opacity: 1}, {opacity: 1, offset: .25}, {opacity: 0}], {duration: 1300, easing: "ease-in-out", fill: "forwards"}).finished;
+  o.remove();
+};
 async function loader(ready) {
   const s = screen("LAST STUDIO"), t0 = performance.now(); let on = true;
   (function frame(now) {
@@ -46,12 +37,16 @@ async function intro() {
     {transform: `rotate(${i * 60 + 90}deg) scale(2.5)`, opacity: 0},
     {transform: `rotate(${i * 60}deg) scale(1)`, opacity: 1}],
     {duration: 1000, delay: i * 120, easing: quint, fill: "both"}));
-  s.o.onclick = () => s.o.remove();
+  const skip = new Promise(r => s.o.onclick = r);
+  const play = async () => {
   await wait(1700);
   s.logo.animate([{transform: "rotate(0)"}, {transform: "rotate(120deg)"}], {duration: 1200, easing: "cubic-bezier(.83,0,.17,1)", fill: "both"});
   await wait(600);
   s.letters.forEach((l, i) => l.animate([{opacity: 0, letterSpacing: ".6em"}, {opacity: 1, letterSpacing: ".05em"}], {duration: 600, delay: i * 70, easing: quint, fill: "both"}));
-  await wait(3200); await close(s.o);
+  await wait(3200);
+  };
+  await Promise.race([skip, play()]);
+  await close(s.o);
 }
 
 const bar = document.createElement("div"); bar.className = "zx-bar"; bar.setAttribute("role", "status"); bar.hidden = true;
@@ -90,6 +85,8 @@ async function watch() {
     const s = await apiGet("/api/status"); last = s;
     if (build && s.build !== build) { sessionStorage.setItem("zx_updated", s.build); location.reload(); return; }
     build = s.build; showUpdate(s.app_update);
+    const mem = s.memory;
+    $("zxMemory").textContent = mem.last ? `Обычная стратегия: ${mem.usual}. Последняя: ${mem.last}.` : "";
     $("zxHelp").textContent = `Обучение · ${s.build} [Beta]`;
     const gf = s.settings && s.settings.game_filter; if (gf && document.activeElement !== $("zxGame")) $("zxGame").value = gf.mode || gf.status;
     $("zxAuto").textContent = "Автозапуск: " + (s.autostart ? "вкл" : "выкл");
@@ -104,7 +101,7 @@ async function watch() {
         const r = (j.table || []).find(t => t.name === b.dataset.test);
         b.textContent = r ? `${r.score}/${r.total}` : j.current === b.dataset.test ? "Проверяется…" : "Тест";
       });
-      if (!ACTIVE_JOB) { ACTIVE_JOB = {id: s.job.id, type: s.job.type, title: s.job.title, panels: jobPanels(s.job.type)}; pollJob(); }
+      if (!activeJob) { activeJob = {id: s.job.id, type: s.job.type, title: s.job.title, panels: jobPanels(s.job.type)}; pollJob(); }
     }
     bar.hidden = !s.job;
   } catch (e) { if (updating) { setTimeout(watch, 1000); return; } bar.hidden = false; bar.textContent = "Нет связи с программой. Статусы устарели: запустите ZapretWeb.bat ещё раз."; }
@@ -168,7 +165,7 @@ function help() {
   const next = () => ++i < steps.length ? show() : end();
   const click = e => { if (steps[i][3] && el && e.target.closest(steps[i][1])) { el = null; setTimeout(next, 400); } };
   const timer = setInterval(place, 250); // окно, масштаб и прокрутка меняются
-  const end = () => { clearInterval(timer); document.removeEventListener("click", click, true); block.remove(); ring.remove(); card.remove(); localStorage.setItem("zx_help3", "1"); };
+  const end = () => { clearInterval(timer); document.removeEventListener("click", click, true); block.remove(); ring.remove(); card.remove(); api("tutorial_done"); };
   document.addEventListener("click", click, true);
   card.querySelector("[data-n]").onclick = next; card.querySelector("[data-x]").onclick = end;
   show();
@@ -181,6 +178,7 @@ $("zxCheck").onclick = async () => {
 $("zxGame").onchange = e => api("set_option", {key: "game_filter", value: e.target.value}).then(r => toast(r.ok ? "Game Filter изменён" : "Не удалось изменить", r.ok ? "ok" : "err"));
 const full = window.refresh; window.refresh = (...a) => document.hidden ? Promise.resolve() : full(...a);
 $("zxHelp").onclick = help;
+fetch("/assets/changelog.md").then(r => r.text()).then(t => $("zxLog").textContent = t);
 (async () => {
   const ready = apiGet("/api/status").catch(() => {}); let ok = false; ready.then(() => ok = true);
   if (!sessionStorage.getItem("zx_intro")) { sessionStorage.setItem("zx_intro", "1"); await intro(); }
@@ -189,6 +187,6 @@ $("zxHelp").onclick = help;
   const done = sessionStorage.getItem("zx_updated");
   if (done) { sessionStorage.removeItem("zx_updated"); toast("Программа обновлена до " + done, "ok"); }
   api("app_update_check").catch(() => {});
-  if (!localStorage.getItem("zx_help3")) help();
+  if (last && !last.memory.tutorial_done) help();
 })();
 })();

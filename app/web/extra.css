@@ -1,0 +1,13 @@
+.zx-full{position:fixed;inset:0;z-index:9999;background:#08080a;color:#fff;transition:opacity .7s;font-weight:700;text-align:center}
+.zx-logo{position:absolute;left:50%;top:45%;width:200px;height:200px;margin:-100px}.zx-logo img{position:absolute;inset:0;width:100%}
+.zx-t{position:absolute;top:calc(45% + 130px);width:100%;font-size:26px;white-space:pre}.zx-t span{display:inline-block}
+.zx-bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:900;background:#151518;color:#fff;border:1px solid #555;padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.zx-bar[hidden]{display:none}@media(min-width:1000px){div.zx-bar[role=status]{left:284px}}.zx-ring{position:fixed;z-index:10000;pointer-events:none;border:4px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.78),0 0 30px #fff;animation:zxp 1s infinite alternate}@keyframes zxp{to{border-color:#888}}
+.zx-card{position:fixed;margin:0;width:380px;max-width:calc(100vw - 24px);background:#fff;color:#000;border:0;border-radius:10px;padding:20px;font-size:17px;z-index:10001}.zx-card::backdrop{background:none}.zx-card h2{font-size:20px;margin:0 0 8px}.zx-card button{background:#000;color:#fff;border:0;padding:10px 18px;cursor:pointer;margin-top:12px}
+.zx-block{position:fixed;inset:0;z-index:9998}.zx-block[hidden]{display:none}
+@media(max-width:920px){header.ls-topbar{flex-wrap:wrap}div.zx-tools{flex-basis:100%}}
+@media(max-width:560px),(max-height:560px){header.ls-topbar{position:static}}
+@media(max-height:560px){div.zx-card{padding:12px 16px;font-size:15px}.zx-card h2{font-size:17px;margin:0 0 4px}.zx-card p{margin:4px 0}.zx-card button{margin-top:6px;padding:8px 14px}}
+div.zx-bar.zx-up{bottom:auto;top:12px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));z-index:9000;box-shadow:0 12px 40px #000}
+.zx-up span{flex:1 1 220px}.zx-up progress{width:100%;height:6px;appearance:none;border:0;background:#2a2a2e}.zx-up progress::-webkit-progress-bar{background:#2a2a2e}.zx-up progress::-webkit-progress-value{background:#fff;transition:width .3s}.zx-up progress::-moz-progress-bar{background:#fff}
+.zx-bar button:not(.btn){background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}

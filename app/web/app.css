@@ -1,0 +1,56 @@
+/* адаптация UI-кита под zapret-web */
+  .tab-panel{display:none}
+  .tab-panel.is-active{display:block}
+  .zw-grid{display:grid;gap:14px}
+  .zw-grid.c2{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .zw-grid.c3{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .zw-card{background:var(--ls-panel);border:1px solid var(--ls-line);border-radius:var(--ls-radius);padding:14px 16px}
+  .zw-card .lbl{color:var(--ls-muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  .zw-card .val{font-size:17px;font-weight:800;font-style:italic;font-family:var(--ls-font)}
+  .zw-card .ext{color:var(--ls-muted);font-size:12px;margin-top:5px;word-break:break-all}
+  .zw-log{background:var(--ls-bg);border:1px solid var(--ls-line);border-radius:var(--ls-radius-sm);
+    padding:10px 12px;font-family:var(--ls-mono);font-size:12px;max-height:360px;overflow:auto;
+    white-space:pre-wrap;color:var(--ls-text-2);line-height:1.5}
+  .zw-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;
+    font-size:12px;border:1px solid var(--ls-line);background:var(--ls-panel-2);color:var(--ls-text)}
+  .zw-badge .d{width:8px;height:8px;border-radius:50%;background:var(--ls-dim)}
+  .zw-badge.ok{border-color:var(--ls-line-3)} .zw-badge.ok .d{background:#fff}
+  .zw-badge.warn{border-color:var(--ls-line-2)} .zw-badge.warn .d{background:var(--ls-muted)}
+  .zw-badge.err{border-color:var(--ls-line-3);border-style:dashed} .zw-badge.err .d{background:#fff}
+  .zw-tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;
+    border:1px solid var(--ls-line);color:var(--ls-text-2)}
+  .zw-tag.ok{color:#fff;border-color:var(--ls-line-3)}
+  .zw-tag.warn{color:var(--ls-muted);border-color:var(--ls-line-2)}
+  .zw-tag.err{color:#fff;border-color:var(--ls-line-3);border-style:dashed}
+  .zw-hint{background:var(--ls-panel-2);border:1px solid var(--ls-line);border-left:3px solid var(--ls-line-3);
+    border-radius:8px;padding:10px 12px;margin:12px 0;font-size:13px;color:var(--ls-text-2)}
+  .zw-strategy{border:1px solid var(--ls-line);border-radius:var(--ls-radius-sm);padding:12px 14px;background:var(--ls-panel)}
+  .zw-strategy .nm{font-weight:800;font-style:italic;font-family:var(--ls-font);margin-bottom:3px}
+  .zw-strategy .ds{color:var(--ls-muted);font-size:12px;margin-bottom:10px;min-height:28px}
+  .zw-strategy.cur{border-color:var(--ls-line-3)}
+  .zw-score{height:6px;background:var(--ls-bg);border-radius:99px;overflow:hidden;margin-top:6px}
+  .zw-score>i{display:block;height:100%;background:#fff}
+  .zw-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .zw-row .sp{margin-left:auto}
+  .zw-tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .zw-tbl th,.zw-tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ls-line)}
+  .zw-tbl th{color:var(--ls-muted);font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .zw-tbl tr:hover td{background:var(--ls-panel-2)}
+  .zw-sb{max-height:640px;overflow:auto;border:1px solid var(--ls-line);border-radius:8px}
+  .zw-list-item{padding:10px 14px;border-bottom:1px solid var(--ls-line);cursor:pointer;display:flex;align-items:center;gap:10px}
+  .zw-list-item:hover{background:var(--ls-panel-2)}
+  .zw-list-item.active{background:var(--ls-panel-2);border-left:3px solid #fff}
+  .zw-list-item .ln{font-family:var(--ls-mono);font-size:12px}
+  .zw-list-item .nm{font-weight:700}
+  .zw-list-item .mt{margin-left:auto;color:var(--ls-dim);font-size:11px;font-family:var(--ls-mono)}
+  .zw-editor textarea{width:100%;min-height:380px;font-family:var(--ls-mono);font-size:12.5px;
+    line-height:1.55;background:var(--ls-bg);color:var(--ls-text);border:1px solid var(--ls-line);
+    border-radius:8px;padding:12px;resize:vertical}
+  .zw-statbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .zw-mt{margin-top:12px}
+  .zw-sep{height:1px;background:var(--ls-line);margin:18px 0}
+  .zw-seg{display:inline-flex;border:1px solid var(--ls-line);border-radius:8px;overflow:hidden}
+  .zw-seg button{background:transparent;color:var(--ls-muted);border:none;padding:8px 14px;cursor:pointer;font-size:13px;font-family:var(--ls-font)}
+  .zw-seg button.on{background:#fff;color:#000}
+  .ls-content{max-width:1320px}
+  .sidenav__item{font-size:13px}

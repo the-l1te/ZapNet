@@ -2,8 +2,8 @@
 import json, os, re, sys, hashlib
 with open("app/zapret_web.py", "rb") as f:
     code = f.read()
-code, n = re.subn(rb'(?m)^BUILD = "[^"]*"', b'BUILD = "%s"' % sys.argv[1].encode(), code)
-assert n == 1, "не нашёл строку BUILD"
+code, n = re.subn(rb'(?m)^app_version = "[^"]*"', b'app_version = "%s"' % sys.argv[1].encode(), code)
+assert n == 1, "не нашёл строку app_version"
 with open("app/zapret_web.py", "wb") as f:
     f.write(code)
 files = {}
