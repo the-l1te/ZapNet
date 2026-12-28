@@ -1,9 +1,9 @@
 {
- "version": "0.6.0",
+ "version": "0.6.1",
  "files": {
   "ZapretWeb.bat": "37c4625c3d85cbd75e90386e45028f15cf5dba7bc95c2e9cfcd4b2f6188ee575",
   "app/README.md": "d061bda59da0480a11f2d9e1d689b6cc166cbdf502bcfa0fac99634c5167cd15",
-  "app/zapret_web.py": "355851a2f8517014cc31e9e52e6a36937e0e10686606e16d978226368e4177ce",
+  "app/zapret_web.py": "6a3f5a7e14dc89f5013b467cdc11adab93e904d3a7adf2d4831eae1bf2c2e2d2",
   "app/updater.py": "42214f98a66f5b140ac020b0a39efdcdcfaa521006987a5efa27923352b552a3",
   "app/web/app.css": "64742ca43d49f19fa52c75d751b173a9687a71819aeafceb84fbf395babadee2",
   "app/web/extra.js": "451c21e1da1ef69aa4b7e5d46b39a2d4d627a7d92ec9a9dbc6079ee37eaf63be",
@@ -19,6 +19,6 @@
   "app/web/assets/logo.svg": "09d5b9261a629a91672ff53b166578353e025faae6c333e5972ee00cb5f1f523",
   "app/web/assets/logo.ico": "5705e1c7e5aefdea53228d49c0071fca060bf32b5a63ab0132d00e2e2122eb34",
   "app/web/assets/logo-black.svg": "60e1e516b2bf86109f6e36c1730cb340bed85f35a898e55da6f6995ab0630106",
-  "app/web/assets/changelog.md": "1cc2680417bd6dfb6c824ff5ed115faa5a43f6095a98e716be47f223347b9370"
+  "app/web/assets/changelog.md": "29b9a073399261883feda0fc208b18f8dd10c799163b251b39a0df49eba58d67"
  }
 }

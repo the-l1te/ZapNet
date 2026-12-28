@@ -165,6 +165,9 @@ def run(cmd, timeout=60, cwd=None, input_text=None, env=None, shell=False):
                   stdin=subprocess.DEVNULL if input_text is None else subprocess.PIPE)
     if is_windows:
         kwargs["creationflags"] = hidden_window
+        # системные утилиты пишут в кодировке консоли (cp866), иначе вместо русского каша
+        if os.path.basename(str(cmd[0])).lower().split(".")[0] in ("sc", "netsh", "reg", "tasklist", "taskkill", "schtasks"):
+            kwargs["encoding"] = "oem"
     if env is not None:
         kwargs["env"] = env
     try:
@@ -264,7 +267,8 @@ def sc_query_real(name):
     if not is_windows:
         return "UNSUPPORTED"
     rc, out, err = run(["sc", "query", name], timeout=15)
-    m = re.search(r"STATE\s*:\s*\d+\s+(\w+)", out)
+    # подпись строки переведена на язык Windows ("Состояние"), ищем по самому значению
+    m = re.search(r":\s*\d+\s+(STOPPED|START_PENDING|STOP_PENDING|RUNNING|CONTINUE_PENDING|PAUSE_PENDING|PAUSED)\b", out)
     if m:
         return m.group(1)
     if rc != 0:
@@ -2401,7 +2405,7 @@ def startup_tasks():
 
 # main
 
-app_version = "0.6.0"
+app_version = "0.6.1"
 
 
 app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
