@@ -1,0 +1,5 @@
+app/zapret/
+app/zapret_web.json
+app/zapret_web.log
+app/backups/
+__pycache__/

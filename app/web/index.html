@@ -477,22 +477,10 @@ function switchTab(name) {
   if (name === "update") loadUpdateTab();
   if (name === "lists") loadListsIfNeeded();
   window.scrollTo({top: 0, behavior: "smooth"});
+  if (document.querySelector(".ls-sidebar.is-open")) $("sideScrim").click();  // закрыть меню
 }
 document.querySelectorAll(".sidenav__item").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
-const burger = $("lsBurger");
-if (burger) {
-  burger.onclick = () => {
-    const sb = document.querySelector(".ls-sidebar");
-    const sc = $("sideScrim");
-    const open = sb.classList.toggle("is-open");
-    sc.classList.toggle("is-on", open);
-  };
-}
-const scrim = $("sideScrim");
-if (scrim) scrim.onclick = () => {
-  document.querySelector(".ls-sidebar").classList.remove("is-open");
-  scrim.classList.remove("is-on");
-};
+// меню в узком окне открывает и закрывает last-ui.js
 
 /* ============ статус ============ */
 async function refresh() {

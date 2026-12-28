@@ -8,6 +8,9 @@ css.textContent = `.zx-full{position:fixed;inset:0;z-index:9999;background:#0808
 .zx-bar[hidden]{display:none}@media(min-width:1000px){div.zx-bar[role=status]{left:284px}}.zx-ring{position:fixed;z-index:10000;pointer-events:none;border:4px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.78),0 0 30px #fff;animation:zxp 1s infinite alternate}@keyframes zxp{to{border-color:#888}}
 .zx-card{position:fixed;margin:0;width:380px;max-width:calc(100vw - 24px);background:#fff;color:#000;border:0;border-radius:10px;padding:20px;font-size:17px;z-index:10001}.zx-card::backdrop{background:none}.zx-card h2{font-size:20px;margin:0 0 8px}.zx-card button{background:#000;color:#fff;border:0;padding:10px 18px;cursor:pointer;margin-top:12px}
 .zx-block{position:fixed;inset:0;z-index:9998}.zx-block[hidden]{display:none}
+@media(max-width:920px){header.ls-topbar{flex-wrap:wrap}div.zx-tools{flex-basis:100%}}
+@media(max-width:560px),(max-height:560px){header.ls-topbar{position:static}}
+@media(max-height:560px){div.zx-card{padding:12px 16px;font-size:15px}.zx-card h2{font-size:17px;margin:0 0 4px}.zx-card p{margin:4px 0}.zx-card button{margin-top:6px;padding:8px 14px}}
 .zx-bar button{background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}`;
 document.head.append(css);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -51,9 +54,9 @@ async function intro() {
 
 const bar = document.createElement("div"); bar.className = "zx-bar"; bar.setAttribute("role", "status"); bar.hidden = true;
 document.body.append(bar);
-const tools = document.createElement("div"); tools.className = "zx-bar";
+const tools = document.createElement("div"); tools.className = "zx-bar zx-tools";
 tools.style.cssText = "position:static;margin:0;padding:6px;border:0;background:none";
-tools.innerHTML = '<button id="zxAuto">Автозапуск</button><button id="zxHelp">Обучение · 0.4.1 [Beta]</button><select id="zxGame"><option value="disabled">Game Filter: выкл</option><option value="all">Game Filter: TCP+UDP</option><option value="tcp">Game Filter: TCP</option><option value="udp">Game Filter: UDP</option></select><button id="zxOff">Завершить работу</button>';
+tools.innerHTML = '<button id="zxAuto">Автозапуск</button><button id="zxHelp">Обучение</button><select id="zxGame"><option value="disabled">Game Filter: выкл</option><option value="all">Game Filter: TCP+UDP</option><option value="tcp">Game Filter: TCP</option><option value="udp">Game Filter: UDP</option></select><button id="zxOff">Завершить работу</button>';
 ($("topBadges").parentElement || document.body).append(tools);
 
 let last = null, jid = null, since = 0;
@@ -61,6 +64,7 @@ async function watch() {
   if (document.hidden) return setTimeout(watch, 2000);
   try {
     const s = await apiGet("/api/status"); last = s;
+    $("zxHelp").textContent = `Обучение · ${s.build} [Beta]`;
     const gf = s.settings && s.settings.game_filter; if (gf && document.activeElement !== $("zxGame")) $("zxGame").value = gf.mode || gf.status;
     $("zxAuto").textContent = "Автозапуск: " + (s.autostart ? "вкл" : "выкл");
     if (s.job) {
@@ -104,22 +108,35 @@ function help() {
   card.innerHTML = "<h2></h2><p></p><button data-n>Дальше</button> <button data-x>Пропустить</button>";
   document.body.append(block, ring, card);
   let i = 0, el;
+  const visible = sel => [...document.querySelectorAll(sel)].find(x => {
+    const r = x.getBoundingClientRect(); return x.getClientRects().length && r.right > 0 && r.left < innerWidth;
+  });
   const place = () => {
-    const r = el && el.getBoundingClientRect(); if (!r) return;
-    Object.assign(ring.style, {left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px"});
+    const [, sel, text, act] = steps[i];
+    let found = visible(sel), hint = text;
+    // в узком окне разделы спрятаны в меню: сначала показываем кнопку меню
+    if (!found && sel.startsWith(".sidenav")) { found = visible("#lsBurger"); hint = "Откройте меню этой кнопкой."; }
+    if (found && found !== el) found.scrollIntoView({block: "center", behavior: "instant"});
+    el = found;
+    card.querySelector("p").textContent = hint;
+    card.querySelector("[data-n]").hidden = !!(act && el);
+    ring.hidden = !el;
     const h = card.offsetHeight, w = card.offsetWidth;
-    const top = r.bottom + h + 20 < innerHeight ? r.bottom + 16 : r.top - h - 16;
-    card.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + "px";
+    if (!el) { card.style.top = card.style.left = "12px"; return; }
+    const r = el.getBoundingClientRect();
+    Object.assign(ring.style, {left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px"});
+    // под элементом, над ним, а если не помещается: у дальнего края экрана
+    const top = r.bottom + h + 24 < innerHeight ? r.bottom + 16 : r.top - h - 16 > 8 ? r.top - h - 16
+      : r.top + r.height / 2 > innerHeight / 2 ? 8 : innerHeight - h - 8;
+    card.style.top = Math.max(8, top) + "px";
     card.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
   };
   const show = () => {
-    const [t, sel, text, act] = steps[i];
-    switchTab(t); el = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && x.getBoundingClientRect().right > 0 && x.getBoundingClientRect().left < innerWidth);
+    const [t, , , act] = steps[i];
+    if (!act) switchTab(t);
+    el = null;
     block.hidden = !!act;
     card.querySelector("h2").textContent = act ? "Попробуйте сами" : "Обзор кнопок";
-    card.querySelector("p").textContent = text;
-    card.querySelector("[data-n]").hidden = !!(act && el);
-    if (el) el.scrollIntoView({block: "center", behavior: "instant"});
     place();
   };
   const next = () => ++i < steps.length ? show() : end();

@@ -36,6 +36,7 @@ import ctypes
 import hmac
 import traceback
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 # Путь к директории приложения: при frozen-сборке (exe) — рядом с exe,
 # в обычном запуске — рядом с этим скриптом.
@@ -763,6 +764,7 @@ def install_strategy(root, filename, job=None):
         if sc_query("zapret") != "START_PENDING":
             break
     if sc_query("zapret") not in ("RUNNING", "START_PENDING"):
+        jlog(job, "Почему не стартовала служба:\n" + run(["sc", "query", "zapret"], timeout=15)[1].strip())
         free_winws(job)
         run(["sc", "delete", "zapret"], timeout=30)
         if launch_winws(bin_path):
@@ -885,8 +887,9 @@ def test_url(url, timeout=5):
             ("tls12", ["--tlsv1.2", "--tls-max", "1.2"]),
             ("tls13", ["--tlsv1.3", "--tls-max", "1.3"]),
         ]
-        for key, extra in variants:
-            rc, out, err = run(base + extra + [url], timeout=timeout + 4)
+        with ThreadPoolExecutor(len(variants)) as pool:
+            done = list(pool.map(lambda v: run(base + v[1] + [url], timeout=timeout + 4), variants))
+        for (key, _), (rc, out, err) in zip(variants, done):
             code = (out or "").strip()
             if code and code != "000":
                 res[key] = code
@@ -999,7 +1002,6 @@ def run_quick_test(job):
         results.append({"name": "Ping " + ip, "kind": "ping", **r})
         jlog(job, "Ping %s: получено %s/2" % (ip, r["received"]))
 
-    from concurrent.futures import ThreadPoolExecutor
     jlog(job, "Проверяю сайты одновременно...")
     with ThreadPoolExecutor(8) as pool:
         done = {t.url: pool.submit(test_url, t.url) for t in targets if not t.ping}
@@ -1119,7 +1121,7 @@ def run_full_test(job, configs, auto_install):
         job["table"] = table
         for idx, name in enumerate(selected, 1):
             job["current"] = name
-            job["progress"] = int((idx - 1) * 100 / total)
+            job["progress"] = int((idx - 1) * 90 / total)
             jlog(job, "")
             jlog(job, "[%d/%d] %s" % (idx, total, name))
             started = start_strategy_process(root, name)
@@ -1130,11 +1132,12 @@ def run_full_test(job, configs, auto_install):
                 continue
             time.sleep(1.0)
             results = []
-            for t in url_targets:
-                r = test_url(t.url, timeout=4)
+            jlog(job, "  проверяю сайты одновременно (%d)..." % len(url_targets))
+            with ThreadPoolExecutor(8) as pool:
+                checked = list(pool.map(lambda t: test_url(t.url, timeout=4), url_targets))
+            for t, r in zip(url_targets, checked):
                 ok = any(r.get(k) for k in ("http", "tls12", "tls13"))
-                job["progress"] = int((idx - 1 + len(results) / len(url_targets)) * 90 / total)
-                results.append({"name": t.name, "url": t.url, "ok": ok, **r})
+                results.append({"name": t.name, "kind": "url", "url": t.url, "ok": ok, **r})
                 jlog(job, "  %-22s %s" % (t.name, "OK" if ok else "нет"))
             score = score_targets(results)
             table.append({"name": name, "score": score, "total": len(url_targets),
@@ -1144,11 +1147,17 @@ def run_full_test(job, configs, auto_install):
                 best = {"name": name, "score": score}
             stop_all_winws()
             time.sleep(0.5)
-    finally:
+    except BaseException:  # отмена или сбой: вернуть обход, который работал до теста
         stop_all_winws()
         time.sleep(0.5)
-        if job.get("cancel") and prev_state == "RUNNING":
-            run(["sc", "start", "zapret"], timeout=20)
+        if prev_state == "RUNNING":
+            if cfg_get("process_cmd"):
+                launch_winws(cfg_get("process_cmd"))
+            else:
+                run(["sc", "start", "zapret"], timeout=20)
+        raise
+    stop_all_winws()
+    time.sleep(0.5)
 
     job["progress"] = 90
     installed = None
@@ -2399,7 +2408,7 @@ def startup_tasks():
 # main
 # --------------------------------------------------------------------------
 
-BUILD = "0.4.1"
+BUILD = "0.4.3"
 
 
 def main():

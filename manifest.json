@@ -1,13 +1,13 @@
 {
- "version": "0.4.1",
+ "version": "0.4.3",
  "files": {
   "ZapretWeb.bat": "8edd7b958017dfc16b25266f89d3b62b850948f8e4368b076806566c3a6fd4ae",
   "app/README.md": "d061bda59da0480a11f2d9e1d689b6cc166cbdf502bcfa0fac99634c5167cd15",
-  "app/zapret_web.py": "0c8b3ebfefb9661b941756b49f216540be013443f82c92ffcad2bb771d502cf9",
+  "app/zapret_web.py": "4f1402795119ddecb57416bbfdcaa99f12d3298e025313a3f00e949b07a71d62",
   "app/updater.py": "0b65ce794e5445554336215bcda3aaceed8380bc044efcd247513a106f2609f6",
-  "app/web/extra.js": "d261f4463841431c7f9b0a1601aee2b6905c76d2e536add9ee374c7722898707",
+  "app/web/extra.js": "b11a543959537c8c36e34dc2aaba59febd3fb53b18e71a076f5d2caf381d66ad",
   "app/web/last-ui.js": "f83b642079f135a6ab99689a11256af2b4dc6e7fc4b0425c0c32f1814d90b2b8",
-  "app/web/index.html": "6abdccde65d0d038abc5f5fc510d49b5f07caf25ecff29c200dbaf2fe906e502",
+  "app/web/index.html": "34c8725572955b74cc2e27e0e129d8504e4ea324107d505f796cc4ebd1d673bb",
   "app/web/last-ui.css": "486505cde89eb6e8813e106332688c2567b63ab80d7d397a01ca9af4089783f2",
   "app/web/assets/app.ico": "cce08068c796fad3ad1bd15a634477928e35a396c2126a03eddd46bcdfd9cfe9",
   "app/web/assets/arrow-user.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
