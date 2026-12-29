@@ -166,7 +166,7 @@ def run(cmd, timeout=60, cwd=None, input_text=None, env=None, shell=False):
     if is_windows:
         kwargs["creationflags"] = hidden_window
         # системные утилиты пишут в кодировке консоли (cp866), иначе вместо русского каша
-        if os.path.basename(str(cmd[0])).lower().split(".")[0] in ("sc", "netsh", "reg", "tasklist", "taskkill", "schtasks"):
+        if os.path.basename(str(cmd[0])).lower().split(".")[0] in ("sc", "netsh", "reg", "tasklist", "taskkill", "schtasks", "ping", "ipconfig", "net"):
             kwargs["encoding"] = "oem"
     if env is not None:
         kwargs["env"] = env
@@ -811,6 +811,48 @@ def stop_service(root, job=None):
     return {"state": sc_query("zapret")}
 
 
+def check_and_start(root, job=None):
+    """Кнопка «Запустить»: сначала проверить стратегию на сайтах и только потом ставить."""
+    if sc_query("zapret") == "RUNNING":
+        return {"state": "RUNNING"}
+    names = [x["name"] for x in list_strategies(root)]
+    if not names:
+        raise RuntimeError("Стратегии не найдены, сначала скачайте zapret")
+    memory = user_memory()
+    first = [n for n in (memory["last"], memory["usual"], "general.bat") if n in names]
+    order = list(dict.fromkeys(first + names))
+    urls = [t.url for t in load_targets(root) if t.url]
+    best, best_score = None, 0
+    stop_service(root, job)
+    try:
+        for i, name in enumerate(order):
+            if job:
+                job["progress"] = int(i * 90 / len(order))
+                job["current"] = name
+            jlog(job, "Проверяю %s (%d из %d)" % (name, i + 1, len(order)))
+            stop_all_winws()
+            if not start_strategy_process(root, name):
+                jlog(job, "  не запустилась")
+                continue
+            time.sleep(1.0)
+            with ThreadPoolExecutor(8) as pool:
+                checked = list(pool.map(lambda u: test_url(u, timeout=4), urls))
+            score = sum(1 for r in checked if r["http"] or r["tls12"] or r["tls13"])
+            jlog(job, "  открылось %d из %d" % (score, len(urls)))
+            if score > best_score:
+                best, best_score = name, score
+            if score == len(urls):
+                break
+    finally:
+        stop_all_winws()
+    if not best:
+        raise RuntimeError("Ни одна стратегия не открыла сайты. Проверьте интернет и запустите диагностику")
+    jlog(job, "Выбрана %s: открылось %d из %d" % (best, best_score, len(urls)))
+    result = install_strategy(root, best, job)
+    remember_strategy(best)
+    return result
+
+
 def restart_service(root, job=None):
     stop_service(root, job)
     return start_service(root, job)
@@ -861,6 +903,43 @@ def curl_binary():
     return shutil.which("curl")
 
 
+curl_errors = {6: "имя не находится в DNS", 7: "соединение отклонено", 28: "нет ответа за отведённое время",
+               35: "обрывается защищённое соединение", 56: "соединение сброшено", 60: "подменён сертификат"}
+
+
+def describe_results(results, dpi):
+    """Человеческий итог: что не открылось, что открылось и что с этим делать."""
+    groups, failed, partial = {}, [], []
+    for r in results:
+        if r.get("kind") != "url":
+            continue
+        group = next((g for g in ("Discord", "YouTube", "Google", "Cloudflare") if r["name"].startswith(g)), r["name"])
+        answered = [k for k in ("http", "tls12", "tls13") if r.get(k)]
+        total = groups.setdefault(group, [0, 0])
+        total[1] += 1
+        host = r["url"].split("//")[-1].strip("/")
+        if answered:
+            total[0] += 1
+            if len(answered) + len(r.get("skipped", [])) < 3:
+                partial.append(host)
+        else:
+            failed.append("%s (%s)" % (host, r.get("error") or "нет ответа"))
+    lines = []
+    if failed:
+        lines.append("Не открываются: " + ", ".join(failed) + ".")
+    if partial:
+        lines.append("Открываются не по всем протоколам: " + ", ".join(partial) + ".")
+    lines.append("Открылось: " + ", ".join("%s %d из %d" % (g, a, b) for g, (a, b) in groups.items()) + ".")
+    pings = [r for r in results if r.get("kind") == "ping"]
+    if pings and not any(r.get("ok") for r in pings):
+        lines.append("Ping не проходит. Сайты от этого не зависят: ping часто просто закрыт.")
+    if dpi in ("stalled", "partial", "fail"):
+        lines.append("Загрузка обрывается на 16-20 КБ, это похоже на замедление провайдером.")
+    if failed or dpi in ("stalled", "partial", "fail"):
+        lines.append("Что делать: откройте «Стратегии» и нажмите «Подобрать автоматически».")
+    return "\n".join(lines), failed
+
+
 def test_url(url, timeout=5):
     res = {"http": None, "tls12": None, "tls13": None, "error": ""}
     curl = curl_binary()
@@ -879,8 +958,10 @@ def test_url(url, timeout=5):
             code = (out or "").strip()
             if code and code != "000":
                 res[key] = code
+            elif rc in (2, 4):
+                res.setdefault("skipped", []).append(key)
             elif not res["error"]:
-                res["error"] = (err or "").strip()[:200]
+                res["error"] = curl_errors.get(rc, "ошибка curl %s" % rc)
     else:
         try:
             ctx = ssl.create_default_context()
@@ -901,20 +982,11 @@ def ping_host(host):
         cmd = ["ping", "-c", "2", "-W", "1", host]
     rc, out, err = run(cmd, timeout=10)
     txt = (out or "") + (err or "")
-    recv = None
-    m = re.search(r"(?:Received|Прием|received)\s*=\s*(\d+)", txt)
-    if m:
-        recv = int(m.group(1))
-    else:
-        m = re.search(r"(\d+)\s+received", txt)
-        if m:
-            recv = int(m.group(1))
-    loss = None
-    m = re.search(r"(?:Loss|Потеряно|loss)[^\d]*(\d+)\s*%", txt)
-    if m:
-        loss = int(m.group(1))
-    return {"sent": 2, "received": recv if recv is not None else 0,
-            "loss": loss, "ok": (recv or 0) > 0, "raw": txt[-200:]}
+    # в каждой строке с ответом есть TTL, а подписи в итогах переведены на язык системы
+    recv = len(re.findall(r"ttl[=:]\s*\d+", txt, re.I))
+    loss = max(0, 2 - recv) * 50
+    return {"sent": 2, "received": recv,
+            "loss": loss, "ok": recv > 0, "raw": txt[-200:]}
 
 
 def resolve_host(host):
@@ -1018,22 +1090,19 @@ def run_quick_test(job):
                       and any(r.get(k) for k in ("http", "tls12", "tls13")) for r in results)
     dns_ok = all(r.get("ok") for r in results if r["kind"] == "dns")
 
+    text, failed = describe_results(results, dpi["verdict"])
     if not ping_ok and not url_ok:
         verdict = "no_internet"
-        text = "Нет интернета либо блокированы все проверки. Проверьте кабель/Wi-Fi, роутер, провайдера."
+        text = "Не открылся ни один сайт и не прошёл ни один ping. Проверьте кабель или Wi-Fi и роутер."
     elif not dns_ok:
         verdict = "dns_problem"
-        text = "DNS не разрешает часть имён — включите Secure DNS (DNS-over-HTTPS) в браузере."
-    elif not discord_ok or not youtube_ok:
+        text = "DNS не находит часть сайтов, включите Secure DNS в браузере.\n" + text
+    elif failed:
         verdict = "blocked"
-        text = "Интернет есть, но Discord/YouTube не отвечают — похоже на блокировку. Запустите полный тест стратегий."
     elif dpi["verdict"] in ("stalled", "partial", "fail"):
         verdict = "dpi_suspected"
-        text = "Часть проверок прошла, но обнаружена вероятная DPI-заморозка. Попробуйте другую стратегию."
     else:
         verdict = "ok"
-        text = "Всё проверено: Discord, YouTube и базовый интернет работают."
-
     jlog(job, "Итог: %s" % text)
     return {"results": results, "verdict": verdict, "text": text,
             "summary": {"ping": ping_ok, "dns": dns_ok, "internet": ping_ok or url_ok,
@@ -1173,6 +1242,10 @@ def run_full_test(job, configs, auto_install):
 
 # Диагностика
 
+state_names = {"RUNNING": "работает", "STOPPED": "остановлена", "NOT_INSTALLED": "не загружен",
+               "START_PENDING": "запускается", "STOP_PENDING": "останавливается"}
+
+
 def run_diagnostics(job, auto_fix=None):
     root = zapret_dir
     if auto_fix is None:
@@ -1219,10 +1292,7 @@ def run_diagnostics(job, auto_fix=None):
     ts_ok = False
     if is_windows:
         rc, out, err = run(["netsh", "interface", "tcp", "show", "global"], timeout=20)
-        ts_ok = bool(re.search(r"[Tt]imestamps?[^\n]*[Ee]nabled", out or ""))
-        if not ts_ok:
-            # другой язык
-            ts_ok = "включены" in (out or "").lower() or "enabled" in (out or "").lower()
+        ts_ok = timestamps_enabled(out)
     if is_windows:
         if ts_ok:
             add("ok", "TCP timestamps", "включены")
@@ -1248,22 +1318,26 @@ def run_diagnostics(job, auto_fix=None):
         for svc in ["Killer", "Intel Connectivity", "TracSrvWrapper", "EPWD",
                     "SmartByte", "GoodbyeDPI", "discordfix_zapret", "winws1", "winws2"]:
             rc, out, err = run(["sc", "query", svc], timeout=10)
-            if rc == 0 and "SERVICE_NAME" in (out or ""):
+            if rc == 0:  # подписи в выводе переведены, смотрим только на код
                 conflicts.append(svc)
-        if conflicts:
-            add("error", "Найдены конфликтующие службы", ", ".join(conflicts),
-                "remove_conflicts", "Удалить конфликтующие службы")
+        bypass = [c for c in conflicts if c in bypass_services]
+        others = [c for c in conflicts if c not in bypass_services]
+        if bypass:
             if auto_fix:
-                remove_conflicts(conflicts)
-                add("ok", "Конфликтующие службы", "удалены автоматически")
-        else:
+                remove_conflicts(bypass)
+                add("ok", "Другие обходы", "удалены: " + ", ".join(bypass))
+            else:
+                add("error", "Мешают другие обходы", ", ".join(bypass), "remove_conflicts", "Удалить их")
+        if others:  # это чужие программы и VPN, сами их не трогаем
+            add("warn", "Службы, которые могут мешать", ", ".join(others) + ". Если обход не работает, отключите эти программы.")
+        if not conflicts:
             add("ok", "Конфликтующие службы", "не найдены")
 
     # кириллица в пути
     if zapret_dir and re.search(r"[а-яА-ЯёЁ]", zapret_dir):
         add("warn", "Путь содержит кириллицу", zapret_dir, None)
     else:
-        add("ok", "Путь установки", "без кириллицы и пробелов")
+        add("ok", "Путь установки", "без кириллицы")
 
     # OneDrive
     if zapret_dir and "onedrive" in zapret_dir.lower():
@@ -1280,7 +1354,7 @@ def run_diagnostics(job, auto_fix=None):
             add("warn", "WinDivert активен без winws2", "остаточный конфликт",
                 "reset_windivert", "Сбросить WinDivert")
         else:
-            add("ok", "WinDivert", wstate.lower())
+            add("ok", "WinDivert", state_names.get(wstate, wstate))
         if not os.path.isfile(os.path.join(root, "bin", "WinDivert64.sys")):
             add("error", "WinDivert64.sys не найден", "файл драйвера отсутствует")
         else:
@@ -1310,7 +1384,7 @@ def run_diagnostics(job, auto_fix=None):
                                   "System32", "drivers", "etc", "hosts")
         try:
             with open(hosts_path, "r", encoding="utf-8", errors="replace") as f:
-                htxt = f.read().lower()
+                htxt = "".join(l for l in f if not l.lstrip().startswith("#")).lower()
             if "youtube.com" in htxt or "youtu.be" in htxt:
                 add("warn", "hosts содержит записи YouTube", "может мешать работе",
                     "fix_hosts", "Исправить hosts")
@@ -1328,7 +1402,7 @@ def run_diagnostics(job, auto_fix=None):
         add("warn", "Служба zapret не установлена", "выберите стратегию и установите её",
             None)
     else:
-        add("warn", "Служба zapret", state.lower())
+        add("warn", "Служба zapret", state_names.get(state, state))
 
     # авто-исправления при проблемах связи
     if auto_fix and is_windows:
@@ -1336,6 +1410,10 @@ def run_diagnostics(job, auto_fix=None):
         run(["ipconfig", "/flushdns"], timeout=20)
         if state in ("STOPPED", "STOP_PENDING") and strat:
             start_service(root, job)
+
+    if is_windows:
+        add("ok", "Кэш Discord", "очистите, если Discord не подключается. Discord закроется.",
+            "clear_discord_cache", "Очистить кэш")
 
     counts = {"ok": 0, "warn": 0, "error": 0}
     for i in issues:
@@ -1345,11 +1423,32 @@ def run_diagnostics(job, auto_fix=None):
     return {"issues": issues, "counts": counts, "checked_at": now_ts()}
 
 
+def timestamps_enabled(out):
+    # в netsh на любом языке строка про метки времени содержит "1323"
+    return bool(re.search(r"(1323|timestamps)[^\n]*:\s*(enabled|allowed|включен|разрешен)", out or "", re.I))
+
+
+def clean_hosts(path):
+    """Убрать из hosts записи YouTube, оригинал сохранить рядом с настройками."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    keep = [l for l in raw.splitlines(True)
+            if l.lstrip().startswith(b"#") or not (b"youtube.com" in l.lower() or b"youtu.be" in l.lower())]
+    with open(os.path.join(data_dir, "hosts.backup"), "wb") as f:
+        f.write(raw)
+    with open(path, "wb") as f:
+        f.write(b"".join(keep))
+    return len(raw.splitlines()) - len(keep)
+
+
 def fix_tcp_timestamps():
     if not is_windows:
         return False
     rc, out, err = run(["netsh", "interface", "tcp", "set", "global", "timestamps=enabled"], timeout=20)
     return rc == 0
+
+
+bypass_services = ["GoodbyeDPI", "discordfix_zapret", "winws1", "winws2"]
 
 
 def remove_conflicts(services):
@@ -1405,12 +1504,22 @@ def apply_fix(fix_id, job=None):
     if fix_id == "reset_windivert":
         return reset_windivert(job)
     if fix_id == "remove_conflicts":
-        remove_conflicts(["GoodbyeDPI", "discordfix_zapret", "winws1", "winws2"])
+        remove_conflicts(bypass_services)
         return {"ok": True, "detail": "конфликтующие службы удалены"}
     if fix_id == "clear_discord_cache":
         return clear_discord_cache(job)
     if fix_id == "fix_hosts":
-        return hosts_update(job, apply=True)
+        path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "drivers", "etc", "hosts")
+        removed = clean_hosts(path)
+        run(["ipconfig", "/flushdns"], timeout=20)
+        return {"ok": True, "detail": "убрано строк: %d" % removed}
+    if fix_id == "start_bfe":
+        rc, out, err = run(["net", "start", "BFE"], timeout=30)
+        return {"ok": rc == 0, "detail": (err or out).strip()}
+    if fix_id == "disable_proxy":
+        rc, out, err = run(["reg", "add", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                            "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "0", "/f"], timeout=20)
+        return {"ok": rc == 0, "detail": (err or out).strip()}
     if fix_id == "update_ipset":
         return ipset_update(job)
     if fix_id == "restart_service":
@@ -2242,7 +2351,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if action in ("start_service", "stop_service", "restart_service"):
             job = new_job(action, action)
-            fn = {"start_service": start_service, "stop_service": stop_service,
+            fn = {"start_service": check_and_start, "stop_service": stop_service,
                   "restart_service": restart_service}[action]
             job_thread(job, _job_simple, fn=fn)
             return self._send_json({"job": job["id"]})
@@ -2347,7 +2456,7 @@ def _job_simple(job, fn):
     state = result.get("state") if isinstance(result, dict) else None
     if state:
         jlog(job, "Состояние службы: %s" % state)
-    if fn in (start_service, restart_service) and state not in ("RUNNING", "START_PENDING"):
+    if fn in (start_service, check_and_start, restart_service) and state not in ("RUNNING", "START_PENDING"):
         raise RuntimeError("Служба не запустилась (%s). Нажмите «Установить» у стратегии ещё раз" % state)
     return result
 
@@ -2356,6 +2465,8 @@ def _job_fix(job, fix_id):
     jlog(job, "Применение исправления: %s" % fix_id)
     result = apply_fix(fix_id, job)
     jlog(job, "Результат: %s" % json.dumps(result, ensure_ascii=False))
+    if isinstance(result, dict) and result.get("ok") is False:
+        raise RuntimeError(result.get("detail") or "исправить не удалось")
     return result
 
 
@@ -2410,7 +2521,7 @@ def startup_tasks():
 
 # main
 
-app_version = "0.6.5"
+app_version = "0.6.8"
 
 
 app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}

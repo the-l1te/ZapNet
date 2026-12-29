@@ -601,6 +601,9 @@ function renderDiagResults(res) {
   html += "</table>";
   box.innerHTML = html;
   box.querySelectorAll("[data-fix]").forEach(b => b.onclick = async () => {
+    const ask = {clear_discord_cache: "Закрыть Discord и очистить его кэш?", remove_conflicts: "Удалить службы других обходов?",
+      disable_proxy: "Отключить системный прокси Windows?", fix_hosts: "Убрать записи YouTube из hosts? Копия файла сохранится."};
+    if (ask[b.dataset.fix] && !confirm(ask[b.dataset.fix])) return;
     await runJob("fix", {fix: b.dataset.fix}, "Исправление", true);
   });
 }
