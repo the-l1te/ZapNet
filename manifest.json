@@ -1,16 +1,16 @@
 {
- "version": "0.6.1",
+ "version": "0.6.2",
  "files": {
   "ZapretWeb.bat": "37c4625c3d85cbd75e90386e45028f15cf5dba7bc95c2e9cfcd4b2f6188ee575",
   "app/README.md": "d061bda59da0480a11f2d9e1d689b6cc166cbdf502bcfa0fac99634c5167cd15",
-  "app/zapret_web.py": "6a3f5a7e14dc89f5013b467cdc11adab93e904d3a7adf2d4831eae1bf2c2e2d2",
+  "app/zapret_web.py": "2d5131297ca9cb0277b2a673f50e2c6a2d1cdfc28e683bb6e5b310910b281a3a",
   "app/updater.py": "42214f98a66f5b140ac020b0a39efdcdcfaa521006987a5efa27923352b552a3",
   "app/web/app.css": "64742ca43d49f19fa52c75d751b173a9687a71819aeafceb84fbf395babadee2",
-  "app/web/extra.js": "451c21e1da1ef69aa4b7e5d46b39a2d4d627a7d92ec9a9dbc6079ee37eaf63be",
+  "app/web/extra.js": "1e5ceb5759778de0e69189be9626122f3d1a0a3fd5424a9c7fd52fd4509b2504",
   "app/web/last-ui.js": "180dec7cdf927be18db3327ad4201a1bf6716d665612a5d29e8f6bf478da3c04",
   "app/web/index.html": "8f993169c3ea27857906969af2a85bf22de346106894d4c8e1ca68390d013cb9",
   "app/web/last-ui.css": "9c1f8a2a8b0b13fe79113ee4e8d0146e5b642690902c288fcd3b8708e625b51a",
-  "app/web/extra.css": "49e37024f39be8f5412a89134b790786b4151f9003837a39bfab982441ccf04a",
+  "app/web/extra.css": "d8eba248acf60f6f532d67fe21ce49d9dc6676478a7e5a70a980e3c3ba59e79f",
   "app/web/assets/icons.svg": "d8458012735bbd65083466cb1bf4296065505e282597375db534e07ad72ba0bf",
   "app/web/assets/arrow-user.png": "0b68806d59e1a58de32cc09bf63462621c5fd328da3522a268da4e56b267a2bd",
   "app/web/assets/chevron.svg": "2a3ba5e5e53064a9c387b0d85ca5ce44a4381f1862d61de4b999fa63ccd9a87c",
@@ -19,6 +19,6 @@
   "app/web/assets/logo.svg": "09d5b9261a629a91672ff53b166578353e025faae6c333e5972ee00cb5f1f523",
   "app/web/assets/logo.ico": "5705e1c7e5aefdea53228d49c0071fca060bf32b5a63ab0132d00e2e2122eb34",
   "app/web/assets/logo-black.svg": "60e1e516b2bf86109f6e36c1730cb340bed85f35a898e55da6f6995ab0630106",
-  "app/web/assets/changelog.md": "29b9a073399261883feda0fc208b18f8dd10c799163b251b39a0df49eba58d67"
+  "app/web/assets/changelog.md": "cec42d602a6185f33fefe96b3679e8a67453c3d9a878f0f7e65ac187f31a3409"
  }
 }

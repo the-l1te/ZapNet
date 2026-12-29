@@ -1,0 +1,9 @@
+{
+  "Roblox": ["roblox.com", "rbxcdn.com", "rbx.com", "rbxtrk.com", "robloxlabs.com", "rblx.org", "arkoselabs.com"],
+  "Discord": ["discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media", "discordcdn.com"],
+  "YouTube": ["youtube.com", "youtu.be", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"],
+  "Instagram": ["instagram.com", "cdninstagram.com"],
+  "X (Twitter)": ["x.com", "twitter.com", "twimg.com", "t.co"],
+  "Twitch": ["twitch.tv", "ttvnw.net", "jtvnw.net"],
+  "SoundCloud": ["soundcloud.com", "sndcdn.com"]
+}

@@ -11,3 +11,4 @@
 div.zx-bar.zx-up{bottom:auto;top:12px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));z-index:9000;box-shadow:0 12px 40px #000}
 .zx-up span{flex:1 1 220px}.zx-up progress{width:100%;height:6px;appearance:none;border:0;background:#2a2a2e}.zx-up progress::-webkit-progress-bar{background:#2a2a2e}.zx-up progress::-webkit-progress-value{background:#fff;transition:width .3s}.zx-up progress::-moz-progress-bar{background:#fff}
 .zx-bar button:not(.btn){background:none;color:#fff;border:1px solid #777;padding:6px 12px;cursor:pointer}
+.zx-presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.zx-presets[hidden]{display:none}.zx-presets span{flex-basis:100%}

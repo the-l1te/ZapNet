@@ -490,7 +490,7 @@ def write_list_file(root, rel, text):
         return None, "недопустимый файл листа"
     # сохраняем как-is, но для .txt/hosts используем CRLF как в оригинале
     try:
-        with open(abs_path, "w", encoding="utf-8-sig", newline="") as f:
+        with open(abs_path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
     except Exception as e:
         return None, "не удалось сохранить: %s" % e
@@ -2405,7 +2405,7 @@ def startup_tasks():
 
 # main
 
-app_version = "0.6.1"
+app_version = "0.6.2"
 
 
 app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
