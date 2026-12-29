@@ -2405,7 +2405,7 @@ def startup_tasks():
 
 # main
 
-app_version = "0.6.2"
+app_version = "0.6.4"
 
 
 app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}

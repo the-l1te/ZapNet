@@ -203,14 +203,18 @@ fetch("/assets/changelog.md").then(r => r.text()).then(t => $("zxLog").textConte
     const file = (_activeList || "").split(/[\\/]/).pop();
     box.hidden = !file.startsWith("list-");
     const have = new Set(lines());
-    box.innerHTML = `<span class="small muted">Готовые наборы. Нажмите, чтобы добавить или убрать.${file.includes("-user") ? "" : " Этот файл заменяется при обновлении zapret, надёжнее list-general-user.txt."}</span>`;
+    box.innerHTML = `<span class="small muted">Готовые наборы. Нажмите, чтобы добавить или убрать. Поддомены включаются сами: roblox.com покрывает и assetdelivery.roblox.com.${file.includes("-user") ? "" : " Этот файл заменяется при обновлении zapret, надёжнее list-general-user.txt."}</span>`;
     for (const [name, domains] of Object.entries(sets)) {
+      const hint = name.startsWith("CDN") ? "Затрагивает много посторонних сайтов, включайте только если без него не грузится" : domains.length + " доменов";
       const on = domains.every(d => have.has(d));
       const b = document.createElement("button");
       b.className = "btn btn--sm " + (on ? "btn--primary" : "btn--outline");
+      b.title = hint;
       b.textContent = (on ? "✓ " : "+ ") + name;
       b.onclick = () => {
-        const list = lines().filter(x => x !== "domain.example.abc" && !(on && domains.includes(x)));
+        // общие с другими включёнными наборами домены не удаляем
+        const kept = new Set(Object.entries(sets).filter(([other, d]) => other !== name && d.every(x => have.has(x))).flatMap(([, d]) => d));
+        const list = lines().filter(x => x !== "domain.example.abc" && !(on && domains.includes(x) && !kept.has(x)));
         if (!on) list.push(...domains.filter(d => !list.includes(d)));
         // пустой лист zapret считает «все домены», поэтому оставляем заглушку
         ta.value = (list.length ? list : ["domain.example.abc"]).join("\n") + "\n";
