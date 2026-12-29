@@ -197,21 +197,27 @@ fetch("/assets/changelog.md").then(r => r.text()).then(t => $("zxLog").textConte
   const ta = document.getElementById("listEditor");
   const box = document.createElement("div");
   box.className = "zx-presets";
-  document.getElementById("listEditorWrap").prepend(box);
+  document.querySelector("#panel-lists .grid-32").before(box);
   const lines = () => ta.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const draw = () => {
     const file = (_activeList || "").split(/[\\/]/).pop();
-    box.hidden = !file.startsWith("list-");
-    const have = new Set(lines());
-    box.innerHTML = `<span class="small muted">Готовые наборы. Нажмите, чтобы добавить или убрать. Поддомены включаются сами: roblox.com покрывает и assetdelivery.roblox.com.${file.includes("-user") ? "" : " Этот файл заменяется при обновлении zapret, надёжнее list-general-user.txt."}</span>`;
+        const have = new Set(lines());
+    box.innerHTML = `<span class="small muted"><b>Готовые дополнения</b> для ${file.startsWith("list-") ? file : "list-general-user.txt"}. Нажмите, чтобы добавить или убрать. Поддомены включаются сами: roblox.com покрывает и assetdelivery.roblox.com.${!file.startsWith("list-") || file.includes("-user") ? "" : " Этот файл заменяется при обновлении zapret, надёжнее list-general-user.txt."}</span>`;
     for (const [name, domains] of Object.entries(sets)) {
       const hint = name.startsWith("CDN") ? "Затрагивает много посторонних сайтов, включайте только если без него не грузится" : domains.length + " доменов";
       const on = domains.every(d => have.has(d));
       const b = document.createElement("button");
       b.className = "btn btn--sm " + (on ? "btn--primary" : "btn--outline");
       b.title = hint;
+      b.dataset.set = name;
       b.textContent = (on ? "✓ " : "+ ") + name;
-      b.onclick = () => {
+      b.onclick = async () => {
+        if (!(_activeList || "").split(/[\\/]/).pop().startsWith("list-")) {
+          const target = _listFiles.find(f => f.name === "list-general-user.txt");
+          if (!target) return toast("Сначала скачайте zapret: лист list-general-user.txt не найден", "err");
+          await openList(target.path);
+          return box.querySelector(`[data-set="${name}"]`).click();
+        }
         // общие с другими включёнными наборами домены не удаляем
         const kept = new Set(Object.entries(sets).filter(([other, d]) => other !== name && d.every(x => have.has(x))).flatMap(([, d]) => d));
         const list = lines().filter(x => x !== "domain.example.abc" && !(on && domains.includes(x) && !kept.has(x)));
@@ -227,4 +233,14 @@ fetch("/assets/changelog.md").then(r => r.text()).then(t => $("zxLog").textConte
   };
   const open = openList;
   openList = async path => { await open(path); draw(); };
+  // при первом входе на вкладку сразу открываем пользовательский лист
+  const render = renderListSidebar;
+  let opened = false;
+  const openDefault = () => {
+    const target = _listFiles.find(f => f.name === "list-general-user.txt");
+    if (!opened && !_activeList && target) { opened = true; openList(target.path); }
+  };
+  renderListSidebar = () => { render(); openDefault(); };
+  draw();
+  openDefault();
 })();

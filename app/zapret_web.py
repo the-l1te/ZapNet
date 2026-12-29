@@ -714,19 +714,23 @@ def free_winws(job=None):
         raise RuntimeError("Не удалось закрыть старый winws2. Перезагрузите компьютер и повторите")
 
 
+def ensure_user_lists(root):
+    """Пользовательские списки, которые обычно создаёт service.bat."""
+    for name, text in (("ipset-exclude-user.txt", "203.0.113.113/32\n"),
+                       ("list-general-user.txt", "domain.example.abc\n"),
+                       ("list-exclude-user.txt", "domain.example.abc\n")):
+        p = os.path.join(root, "lists", name)
+        if os.path.isdir(os.path.dirname(p)) and not os.path.isfile(p):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
+
+
 def install_strategy(root, filename, job=None):
     bin_path, args = build_binpath(root, filename)
     cfg_set("process_cmd", ""); cfg_set("last_strategy", filename); save_config()
     jlog(job, "Стратегия: %s" % filename)
     jlog(job, "Аргументы (%d): %s" % (len(args), " ".join(args)[:400]))
-    # пользовательские списки, которые обычно создаёт service.bat
-    for name, text in (("ipset-exclude-user.txt", "203.0.113.113/32\n"),
-                       ("list-general-user.txt", "domain.example.abc\n"),
-                       ("list-exclude-user.txt", "domain.example.abc\n")):
-        p = os.path.join(root, "lists", name)
-        if not os.path.isfile(p):
-            with open(p, "w", encoding="utf-8") as f:
-                f.write(text)
+    ensure_user_lists(root)
     run(["netsh", "interface", "tcp", "set", "global", "timestamps=enabled"], timeout=20)
     run(["net", "stop", "zapret"], timeout=30)
     run(["sc", "delete", "zapret"], timeout=30)
@@ -2120,6 +2124,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/lists":
             if not zapret_dir or not os.path.isdir(zapret_dir):
                 return self._send_json({"files": []})
+            ensure_user_lists(zapret_dir)
             return self._send_json({"files": list_list_files(zapret_dir)})
         if path == "/api/list":
             from urllib.parse import unquote_plus, urlparse, parse_qs
@@ -2405,7 +2410,7 @@ def startup_tasks():
 
 # main
 
-app_version = "0.6.4"
+app_version = "0.6.5"
 
 
 app_update_state = {"state": "idle", "latest": None, "done": 0, "total": 0, "file": "", "error": ""}
